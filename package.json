@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
+    "verify:backend": "tsx scripts/verify-backend.ts",
     "test": "vitest run --fileParallelism=false",
     "test:watch": "vitest"
   },

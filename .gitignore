@@ -12,4 +12,4 @@ coverage/
 Thumbs.db
 web/.next/
 web/node_modules/
-.neon
+backend-health-report.json
