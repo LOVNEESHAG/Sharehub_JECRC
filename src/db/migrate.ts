@@ -1,10 +1,10 @@
-import dotenv from "dotenv";
-dotenv.config({ path: ".env.local" });
-dotenv.config({ path: ".env" });
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
+import { isSslDatabaseUrl, loadEnvFiles, resolveDirectDatabaseUrl } from "./index.js";
+
+loadEnvFiles();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.join(__dirname, "migrations");
@@ -65,19 +65,12 @@ const isEntry =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isEntry) {
-  const url =
-    process.env.DATABASE_DIRECT_URL ??
-    process.env.DATABASE_URL_UNPOOLED ??
-    process.env.DATABASE_URL;
+  const url = resolveDirectDatabaseUrl();
   if (!url) {
     console.error("Missing DATABASE_DIRECT_URL, DATABASE_URL_UNPOOLED, or DATABASE_URL");
     process.exit(1);
   }
-  const ssl =
-    process.env.DATABASE_SSL === "true" ||
-    url.includes("sslmode=require") ||
-    url.includes(".neon.tech");
-  runMigrations(url, ssl).catch((err) => {
+  runMigrations(url, isSslDatabaseUrl(url)).catch((err) => {
     console.error(err);
     process.exit(1);
   });

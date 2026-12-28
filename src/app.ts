@@ -10,6 +10,7 @@ import { AppError, formatErrorEnvelope, toPublicError } from "./lib/errors.js";
 import { enforceCsrfOrigin } from "./lib/authz.js";
 import { registerRateLimit } from "./lib/rateLimit.js";
 import { OutboxWorker } from "./lib/outbox.js";
+import { registerAuthRoutes } from "./modules/auth.js";
 
 export const REDACT_PATHS = [
   "req.headers.cookie",
@@ -156,7 +157,7 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
     }
   });
 
-  // Phase 1-5 domain modules will be mounted here.
+  registerAuthRoutes(app, { db: dbContext.db, config, outboxWorker });
 
   return {
     app,

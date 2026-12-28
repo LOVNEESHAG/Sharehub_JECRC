@@ -86,7 +86,8 @@ export class OutboxWorker {
   }
 
   async triggerPoll(): Promise<number> {
-    if (this.stopped || this.activeBatch) return 0;
+    if (this.stopped) return 0;
+    if (this.activeBatch) return this.activeBatch;
     this.activeBatch = this.processBatch()
       .then((count) => {
         this.lastPollAt = new Date();

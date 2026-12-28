@@ -1,7 +1,29 @@
+import dotenv from "dotenv";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { AppConfig } from "../config.js";
 import * as schema from "./schema.js";
+
+export function loadEnvFiles(): void {
+  dotenv.config({ path: ".env.local" });
+  dotenv.config({ path: ".env" });
+}
+
+export function isSslDatabaseUrl(url: string): boolean {
+  return (
+    process.env.DATABASE_SSL === "true" ||
+    url.includes("sslmode=require") ||
+    url.includes(".neon.tech")
+  );
+}
+
+export function resolveDirectDatabaseUrl(): string | undefined {
+  return (
+    process.env.DATABASE_DIRECT_URL ??
+    process.env.DATABASE_URL_UNPOOLED ??
+    process.env.DATABASE_URL
+  );
+}
 
 export interface DbContext {
   pool: Pool;

@@ -161,6 +161,27 @@ export function renderEmailTemplate(
     return { subject: label, text, html };
   }
 
+  if (template === "register_existing_notice") {
+    const subject = "ShareHub sign-up attempt";
+    const text =
+      "Someone tried to register a ShareHub account using your email address. Your existing account is safe; if this wasn't you, no action is needed.";
+    return { subject, text, html: `<p>${escapeHtml(text)}</p>` };
+  }
+
+  if (template === "email_change_alert") {
+    const subject = "Security alert: Email change requested on ShareHub";
+    const text =
+      "A request was made to change the email address on your ShareHub account. If this wasn't you, reset your password immediately.";
+    return { subject, text, html: `<p>${escapeHtml(text)}</p>` };
+  }
+
+  if (template === "password_changed_notice") {
+    const subject = "Your ShareHub password was changed";
+    const text =
+      "Your ShareHub account password was just reset and all active sessions were signed out. If this wasn't you, contact support immediately.";
+    return { subject, text, html: `<p>${escapeHtml(text)}</p>` };
+  }
+
   const subject = safeStr(payload.subject, "ShareHub Notification");
   const body = safeStr(payload.message, "You have a new update on ShareHub. Log in to view details.");
   return {

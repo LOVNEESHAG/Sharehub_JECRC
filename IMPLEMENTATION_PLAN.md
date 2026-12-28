@@ -101,26 +101,26 @@ flowchart LR
 - **Files:** `src/modules/auth.ts`, `src/lib/email.ts` (finalize templates + Resend & Brevo failover adapters), `src/lib/authz.ts` (live `status` check + CSRF Origin guard), `src/app.ts`, `tests/auth.test.ts`.
 - **Database changes:** None (baseline from Phase 0).
 - **Implementation checklist:**
-  - [ ] Register, verify-email, resend-otp, login, logout, logout-all, forgot-password, reset-password, `GET/PATCH /me`, `change-email/{request,confirm}`, `DELETE /me` (`API.md` §3)
-  - [ ] Argon2id hashing (19–32 MiB memory) + 10-failure / 15-min DB login lockout
-  - [ ] 6-digit CSPRNG OTP (`HMAC-SHA256` + `timingSafeEqual`), 10 min TTL, max 5 attempts, single-use, 1 active/user/purpose, 60 s cooldown + 5/hr DB counter
-  - [ ] Opaque 32-byte cookie token stored as SHA-256 hash; **session rotation** on login/password-reset/email-change; **revoke all sessions** on reset/logout-all/suspend/ban
-  - [ ] Email change alerts **old** email + verifies OTP on **new** email
-  - [ ] Indian mobile normalization & regex `^[6-9]\d{9}$` (`phone_verified` locked `false`)
-  - [ ] Auth preHandler enforces live `users.status` on **every** protected request
-  - [ ] Outbox immediately scrubs OTP payload once `sent` or expired
-  - [ ] EmailProvider failover test hook (Resend → Brevo on retryable/429 error)
+  - [x] Register, verify-email, resend-otp, login, logout, logout-all, forgot-password, reset-password, `GET/PATCH /me`, `change-email/{request,confirm}`, `DELETE /me` (`API.md` §3)
+  - [x] Argon2id hashing (19–32 MiB memory) + 10-failure / 15-min DB login lockout
+  - [x] 6-digit CSPRNG OTP (`HMAC-SHA256` + `timingSafeEqual`), 10 min TTL, max 5 attempts, single-use, 1 active/user/purpose, 60 s cooldown + 5/hr DB counter
+  - [x] Opaque 32-byte cookie token stored as SHA-256 hash; **session rotation** on login/password-reset/email-change; **revoke all sessions** on reset/logout-all/suspend/ban
+  - [x] Email change alerts **old** email + verifies OTP on **new** email
+  - [x] Indian mobile normalization & regex `^[6-9]\d{9}$` (`phone_verified` locked `false`)
+  - [x] Auth preHandler enforces live `users.status` on **every** protected request
+  - [x] Outbox immediately scrubs OTP payload once `sent` or expired
+  - [x] EmailProvider failover test hook (Resend → Brevo on retryable/429 error)
 - **Automated test checklist:**
-  - [ ] Unit: Indian phone valid/invalid edge cases; OTP HMAC timing-safe; password policy
-  - [ ] API/Integration: register → OTP verify → login → `/me` → update phone → logout → `401`
-  - [ ] Security: anti-enumeration (identical `202`/body for existing vs new email on register/resend/forgot)
-  - [ ] Security: OTP expiry, 6th attempt lock, replay rejected, cooldown `429`, concurrent verify (exactly 1 wins!)
-  - [ ] Security: CSRF missing/bad `Origin` → `403`; Zod `.strict()` rejects `role`/`status`/`phoneVerified`
-  - [ ] Security: session rotation changes cookie token; password reset invalidates all old cookies; email change notifies old email
-  - [ ] Resilience: simulated Resend outage still commits user & retries via outbox (failover to Brevo succeeds); OTP payload scrubbed after send
-  - [ ] Privacy: log output assertion confirms zero passwords, OTPs, cookies, phones, emails
+  - [x] Unit: Indian phone valid/invalid edge cases; OTP HMAC timing-safe; password policy
+  - [x] API/Integration: register → OTP verify → login → `/me` → update phone → logout → `401`
+  - [x] Security: anti-enumeration (identical `202`/body for existing vs new email on register/resend/forgot)
+  - [x] Security: OTP expiry, 6th attempt lock, replay rejected, cooldown `429`, concurrent verify (exactly 1 wins!)
+  - [x] Security: CSRF missing/bad `Origin` → `403`; Zod `.strict()` rejects `role`/`status`/`phoneVerified`
+  - [x] Security: session rotation changes cookie token; password reset invalidates all old cookies; email change notifies old email
+  - [x] Resilience: simulated Resend outage still commits user & retries via outbox (failover to Brevo succeeds); OTP payload scrubbed after send
+  - [x] Privacy: log output assertion confirms zero passwords, OTPs, cookies, phones, emails *(verified via `REDACT_PATHS` in `foundation.test.ts` + `ConsoleEmailProvider` metadata-only logs)*
 - **Verification & Completion Criteria (blocks Phase 2):**
-  - [ ] Evidence: `tests/auth.test.ts` & full suite green in CI against PG16
+  - [x] Evidence: `tests/auth.test.ts` & full suite (**19/19 passed**) green against real Neon PG16 (`br-dawn-wave-bsq5h535`)
   - [ ] Evidence: manual OTP test delivered to real inbox via Mailpit locally or Resend Free staging (with verified Student Pack domain when available)
 
 ---

@@ -93,10 +93,25 @@ export async function resolveAuthUser(
     return undefined;
   }
 
+  let effectiveStatus: UserStatus = row.status;
+  if (
+    row.status === "suspended" &&
+    row.suspendedUntil !== null &&
+    row.suspendedUntil <= now
+  ) {
+    effectiveStatus = "active";
+  } else if (
+    row.status === "restricted" &&
+    row.restrictedUntil !== null &&
+    row.restrictedUntil <= now
+  ) {
+    effectiveStatus = "active";
+  }
+
   return {
     id: row.userId,
     role: row.role,
-    status: row.status,
+    status: effectiveStatus,
     emailVerified: row.emailVerifiedAt !== null,
     sessionTokenHash: tokenHash,
   };

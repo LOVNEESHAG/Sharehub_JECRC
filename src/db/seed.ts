@@ -1,12 +1,12 @@
-import dotenv from "dotenv";
-dotenv.config({ path: ".env.local" });
-dotenv.config({ path: ".env" });
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { isSslDatabaseUrl, loadEnvFiles, resolveDirectDatabaseUrl } from "./index.js";
 import { categories, communities, users } from "./schema.js";
+
+loadEnvFiles();
 
 const SEED_CATEGORIES = [
   { slug: "books-study", name: "Books & Study Material", allowedKinds: ["lend", "sell", "wanted", "lost", "found"], sortOrder: 1 },
@@ -100,10 +100,7 @@ const isEntry =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isEntry) {
-  const url =
-    process.env.DATABASE_DIRECT_URL ??
-    process.env.DATABASE_URL_UNPOOLED ??
-    process.env.DATABASE_URL;
+  const url = resolveDirectDatabaseUrl();
   if (!url) {
     console.error("Missing DATABASE_DIRECT_URL, DATABASE_URL_UNPOOLED, or DATABASE_URL");
     process.exit(1);
@@ -114,11 +111,7 @@ if (isEntry) {
     console.error("--promote-admin requires an email argument");
     process.exit(1);
   }
-  const ssl =
-    process.env.DATABASE_SSL === "true" ||
-    url.includes("sslmode=require") ||
-    url.includes(".neon.tech");
-  runSeed(url, ssl, adminEmail).catch((err) => {
+  runSeed(url, isSslDatabaseUrl(url), adminEmail).catch((err) => {
     console.error(err);
     process.exit(1);
   });

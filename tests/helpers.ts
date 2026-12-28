@@ -1,10 +1,8 @@
-import dotenv from "dotenv";
-dotenv.config({ path: ".env.local" });
-dotenv.config({ path: ".env" });
 import type { AppConfig } from "../src/config.js";
 import { loadConfig } from "../src/config.js";
-import type { DbContext } from "../src/db/index.js";
-import { createDb } from "../src/db/index.js";
+import { createDb, isSslDatabaseUrl, loadEnvFiles, type DbContext } from "../src/db/index.js";
+
+loadEnvFiles();
 import { buildApp, type BuiltApp } from "../src/app.js";
 import type { EmailMessage, EmailProvider } from "../src/lib/email.js";
 
@@ -31,13 +29,7 @@ export function resolveTestDatabaseUrl(): string | undefined {
   );
 }
 
-export function isSslDatabaseUrl(url: string): boolean {
-  return (
-    process.env.DATABASE_SSL === "true" ||
-    url.includes("sslmode=require") ||
-    url.includes(".neon.tech")
-  );
-}
+export { isSslDatabaseUrl };
 
 export function makeTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   const dbUrl =
