@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { isSslDatabaseUrl, loadEnvFiles, resolveDirectDatabaseUrl } from "./index.js";
-import { categories, communities, users } from "./schema.js";
+import { categories, communities, platformSettings, users } from "./schema.js";
 
 loadEnvFiles();
 
@@ -28,7 +28,22 @@ const SEED_COMMUNITIES = [
   { slug: "hauz-khas-delhi", name: "Hauz Khas", city: "New Delhi", state: "Delhi", pincode: "110016" },
 ] as const;
 
-export async function runSeed(connectionString: string, ssl: boolean, promoteAdminEmail?: string) {
+const SEED_SETTINGS = [
+  { key: "max_listings_per_user_day", value: 10, description: "Max new listings a user can create per day" },
+  { key: "max_images_per_listing", value: 5, description: "Max uploaded images per listing" },
+  { key: "max_claims_per_user_day", value: 3, description: "Max Lost & Found claims per user per day" },
+  { key: "max_reports_per_user_day", value: 10, description: "Max user reports submitted per day" },
+  { key: "borrow_pending_timeout_hours", value: 48, description: "Hours before unanswered borrow requests expire" },
+  { key: "maintenance_mode", value: false, description: "Temporarily pause write operations for maintenance" },
+  { key: "registrations_enabled", value: true, description: "Allow new user registrations" },
+] as const;
+
+export async function runSeed(
+  connectionString: string,
+  ssl: boolean,
+  promoteAdminEmail?: string,
+  promoteSuperAdminEmail?: string,
+) {
   const pool = new Pool({
     connectionString,
     max: 1,
@@ -75,6 +90,13 @@ export async function runSeed(connectionString: string, ssl: boolean, promoteAdm
         });
     }
 
+    for (const s of SEED_SETTINGS) {
+      await db
+        .insert(platformSettings)
+        .values({ key: s.key, value: s.value, description: s.description })
+        .onConflictDoNothing({ target: platformSettings.key });
+    }
+
     if (promoteAdminEmail) {
       const updated = await db
         .update(users)
@@ -88,8 +110,21 @@ export async function runSeed(connectionString: string, ssl: boolean, promoteAdm
       console.log(`Promoted user ${updated[0]?.id} to admin.`);
     }
 
+    if (promoteSuperAdminEmail) {
+      const updated = await db
+        .update(users)
+        .set({ role: "super_admin" })
+        .where(eq(users.email, promoteSuperAdminEmail.trim().toLowerCase()))
+        .returning({ id: users.id, email: users.email, role: users.role });
+
+      if (updated.length === 0) {
+        throw new Error(`No user found with email: ${promoteSuperAdminEmail}`);
+      }
+      console.log(`Promoted user ${updated[0]?.id} to super_admin.`);
+    }
+
     console.log(
-      `Seed complete: ${SEED_CATEGORIES.length} categories, ${SEED_COMMUNITIES.length} communities.`,
+      `Seed complete: ${SEED_CATEGORIES.length} categories, ${SEED_COMMUNITIES.length} communities, ${SEED_SETTINGS.length} settings.`,
     );
   } finally {
     await pool.end();
@@ -107,11 +142,13 @@ if (isEntry) {
   }
   const flagIdx = process.argv.indexOf("--promote-admin");
   const adminEmail = flagIdx >= 0 ? process.argv[flagIdx + 1] : undefined;
-  if (flagIdx >= 0 && !adminEmail) {
-    console.error("--promote-admin requires an email argument");
+  const saIdx = process.argv.indexOf("--promote-super-admin");
+  const superAdminEmail = saIdx >= 0 ? process.argv[saIdx + 1] : undefined;
+  if ((flagIdx >= 0 && !adminEmail) || (saIdx >= 0 && !superAdminEmail)) {
+    console.error("--promote-admin / --promote-super-admin require an email argument");
     process.exit(1);
   }
-  runSeed(url, isSslDatabaseUrl(url), adminEmail).catch((err) => {
+  runSeed(url, isSslDatabaseUrl(url), adminEmail, superAdminEmail).catch((err) => {
     console.error(err);
     process.exit(1);
   });

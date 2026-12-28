@@ -214,31 +214,32 @@ flowchart LR
     - Add 1 new table: `platform_settings` (seeded operational limits & flags)
 - **Files:** `src/db/migrations/0004_admin_rbac_and_settings.sql`, `src/db/schema.ts` (update), `src/config.ts` (`MFA_ENCRYPTION_KEY`), `src/lib/authz.ts` (`requireAdminAuth` / `scope='admin'` / MFA check / step-up guard), `src/lib/security.ts` (AES-256-GCM + RFC 6238 TOTP via `node:crypto` — **0 new npm deps**), `src/modules/moderation.ts` (admin auth + dashboard + users + listings + borrows + reports + appeals + categories/communities + settings + audit + ops), `src/app.ts`, `tests/moderation.test.ts`, `tests/security.test.ts`.
 - **Implementation checklist:**
-  - [ ] Migration `0004` + `platform_settings` seed + `--promote-super-admin <email>` CLI in `seed.ts` (zero public admin registration!)
-  - [ ] Dedicated admin auth (`sh_admin_session`, `scope='admin'`, 4 h idle / 12 h max, 5-fail/30-min lockout, generic `401` for non-staff, admin password reset revoking all sessions)
-  - [ ] TOTP MFA (`setup`/`confirm`/`verify`, mandatory for `super_admin`, AES-256-GCM secret, 10 SHA-256 recovery codes, DB-throttled 5/15 min)
-  - [ ] Step-up confirmation (`confirmPassword` + `totpCode`) for `ban`, staff role changes, and `platform_settings` updates
-  - [ ] Admin Dashboard (`GET /admin/dashboard`): users (total/active/suspended), listings, borrow activity, pending approvals, open reports by priority, ops health
-  - [ ] User Mgmt (`GET /admin/users`, `/:id`, `POST /:id/moderate`, `POST /:id/role` for `super_admin` only; immediate session + grant revocation; cannot target self or equal/higher role)
-  - [ ] Listing & Taxonomy Mgmt (`GET /admin/listings`, `POST /:id/moderate`, `/admin/categories`, `/admin/communities`)
-  - [ ] Borrow & Dispute Mgmt (`GET /admin/borrow-requests`, `POST /:id/resolve-dispute` — unfreezes GiST slot)
-  - [ ] Reports (`POST /reports`, `GET /admin/reports` priority-sorted, `assign` w/ priority, `resolve`)
-  - [ ] Appeals (`POST /appeals` allow-listed for suspended users, `GET /admin/appeals`, `decide` — cannot decide own action; overturn reinstates)
-  - [ ] Platform Settings (`GET /admin/settings`, `PATCH /admin/settings/:key` `super_admin` only w/ before/after audit)
-  - [ ] Audit Logs (`GET /admin/audit-events`, immutable, zero secrets/OTPs/tokens) & Ops (`GET /admin/ops/status`, `POST /admin/ops/outbox/:jobId/replay`)
-  - [ ] Worker retention/cleanup sweep (expired OTPs, sessions, idempotency keys, counters, sent non-dead emails > 30 d, orphan images, expired grants, 90 d L&F proof redaction) + `pool.on('error', ...)` SRE listener
+  - [x] Migration `0004` + `platform_settings` seed + `--promote-super-admin <email>` CLI in `seed.ts` (zero public admin registration!)
+  - [x] Dedicated admin auth (`sh_admin_session`, `scope='admin'`, 4 h idle / 12 h max, 5-fail/30-min lockout, generic `401` for non-staff, admin password reset revoking all sessions)
+  - [x] TOTP MFA (`setup`/`confirm`/`verify`, mandatory for `super_admin`, AES-256-GCM secret, 10 SHA-256 recovery codes, DB-throttled 5/15 min)
+  - [x] Step-up confirmation (`confirmPassword` + `totpCode`) for `ban`, staff role changes, and `platform_settings` updates
+  - [x] Admin Dashboard (`GET /admin/dashboard`): users (total/active/suspended), listings, borrow activity, pending approvals, open reports by priority, ops health
+  - [x] User Mgmt (`GET /admin/users`, `/:id`, `POST /:id/moderate`, `POST /:id/role` for `super_admin` only; immediate session + grant revocation; cannot target self or equal/higher role)
+  - [x] Listing & Taxonomy Mgmt (`GET /admin/listings`, `POST /:id/moderate`, `/admin/categories`, `/admin/communities`)
+  - [x] Borrow & Dispute Mgmt (`GET /admin/borrow-requests`, `POST /:id/resolve-dispute` — unfreezes GiST slot)
+  - [x] Reports (`POST /reports`, `GET /admin/reports` priority-sorted, `assign` w/ priority, `resolve`)
+  - [x] Appeals (`POST /appeals` allow-listed for suspended users, `GET /admin/appeals`, `decide` — cannot decide own action; overturn reinstates)
+  - [x] Platform Settings (`GET /admin/settings`, `PATCH /admin/settings/:key` `super_admin` only w/ before/after audit)
+  - [x] Audit Logs (`GET /admin/audit-events`, immutable, zero secrets/OTPs/tokens) & Ops (`GET /admin/ops/status`, `POST /admin/ops/outbox/:jobId/replay`)
+  - [x] Worker retention/cleanup sweep (expired OTPs, sessions, idempotency keys, counters, sent non-dead emails > 30 d, orphan images, expired grants, 90 d L&F proof redaction) + `pool.on('error', ...)` SRE listener
 - **Automated test checklist:**
-  - [ ] Migration: `0004` applies cleanly on existing Phase 0–3 DB without affecting existing user sessions (`scope='user'`)
-  - [ ] Admin Auth & MFA: user cookie rejected on `/admin/*` (`401`); non-staff gets generic `401` on `/admin/auth/login`; `super_admin` blocked from `/admin/dashboard` until MFA setup + verified; recovery code single-use; 5 fails trigger 30-min lockout
-  - [ ] RBAC matrix: `support` cannot moderate/ban/settings; `moderator` cannot ban/suspend/read audit/decide appeals; `admin` cannot update `platform_settings` or change staff roles; `super_admin` requires step-up auth for sensitive ops
-  - [ ] Integration: dashboard stats accuracy, report assign/priority/resolve, listing hide/restore, dispute resolution unfreezing GiST slot, appeal overturn reinstating user, `platform_settings` audit trail
-  - [ ] Security: banned user's existing cookies fail immediately (`401`); cannot self-ban or target higher role; cross-module `tests/security.test.ts` (IDOR matrix, mass-assignment, CORS, CSRF, headers, `X-Forwarded-For`)
-  - [ ] Ops: dead-letter replay + cleanup sweep preserve active data
+  - [x] Migration: `0004` applies cleanly on existing Phase 0–3 DB without affecting existing user sessions (`scope='user'`) *(applied on Neon `test`, double-seeded: 9 categories, 5 communities, 7 settings)*
+  - [x] Admin Auth & MFA: user cookie rejected on `/admin/*` (`401`); non-staff gets generic `401` on `/admin/auth/login`; `super_admin` blocked from `/admin/dashboard` until MFA setup + verified; recovery code single-use; 5 fails trigger 30-min lockout
+  - [x] RBAC matrix: `support` cannot moderate/ban/settings; `moderator` cannot ban/suspend/read audit/decide appeals; `admin` cannot update `platform_settings` or change staff roles; `super_admin` requires step-up auth for sensitive ops
+  - [x] Integration: dashboard stats accuracy, report assign/priority/resolve, listing hide/restore, dispute resolution unfreezing GiST slot, appeal overturn reinstating user, `platform_settings` audit trail
+  - [x] Security: banned user's existing cookies fail immediately (`401`); cannot self-ban or target higher role; cross-module `tests/security.test.ts` (IDOR matrix, mass-assignment, CORS, CSRF, headers, `X-Forwarded-For`)
+  - [x] Ops: dead-letter replay + cleanup sweep preserve active data
 - **Verification & Completion Criteria — Backend Complete! (blocks Phase 6):**
-  - [ ] Evidence: **ALL** Phases 0–5 tests green in GitHub Actions against real PG16
-  - [ ] Evidence: `npm audit --audit-level=high` clean
-  - [ ] Evidence: Backend deployed to **Render Free staging (Singapore)** + **Neon Free staging** + R2 + Resend verified (`GET /health/ready` green)
-  - [ ] `API.md` frozen as v1 contract for Phase 6
+  - [x] Evidence: `tests/moderation.test.ts` (**6/6**), `tests/security.test.ts` (**4/4**), and all Phases 0–4 suites (**39/39 total**) pass locally against Neon PG16 (`br-dawn-wave-bsq5h535`), `npm run typecheck` & `npm run build` exit `0`
+  - [ ] Evidence: **ALL** Phases 0–5 tests green in GitHub Actions against real PG16 *(pending push to `origin/main`)*
+  - [x] Evidence: `npm audit --audit-level=high` clean *(exit `0`; 4 dev-only moderate `esbuild`/`drizzle-kit` advisories)*
+  - [ ] Evidence: Backend deployed to **Render Free staging (Singapore)** + **Neon Free staging** + R2 + Resend verified (`GET /health/ready` green) *(pending external hosting setup)*
+  - [ ] `API.md` frozen as v1 contract for Phase 6 *(pending Phase 5 audit/approval)*
 
 ---
 

@@ -89,6 +89,7 @@ export function makeTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     DATABASE_SSL: isSslDatabaseUrl(dbUrl) ? "true" : "false",
     OTP_HMAC_PEPPER: "test-otp-hmac-pepper-minimum-32-characters-long",
     IP_HASH_SALT: "test-ip-hash-salt-minimum-32-characters-long!!",
+    MFA_ENCRYPTION_KEY: "test-mfa-encryption-key-minimum-32-characters!!",
     ALLOWED_ORIGINS: "http://localhost:3001",
     EMAIL_PROVIDER: "console",
     OUTBOX_WORKER_ENABLED: "false",

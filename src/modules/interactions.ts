@@ -641,7 +641,11 @@ export function registerInteractionRoutes(app: FastifyInstance, deps: Interactio
       .limit(1);
 
     const isParty = row && (row.claimantId === authUser.id || row.listingOwnerId === authUser.id);
-    const isStaff = authUser.role === "moderator" || authUser.role === "admin";
+    const isStaff =
+      authUser.role === "support" ||
+      authUser.role === "moderator" ||
+      authUser.role === "admin" ||
+      authUser.role === "super_admin";
 
     if (!row || (!isParty && !isStaff)) {
       throw new AppError(404, "NOT_FOUND", "Claim not found.");
@@ -976,7 +980,10 @@ export function registerInteractionRoutes(app: FastifyInstance, deps: Interactio
     const body = revokeGrantSchema.parse(request.body ?? {});
     const ipHash = clientIpHash(request.ip);
 
-    const isStaff = authUser.role === "moderator" || authUser.role === "admin";
+    const isStaff =
+      authUser.role === "moderator" ||
+      authUser.role === "admin" ||
+      authUser.role === "super_admin";
 
     const updated = await db.transaction(async (tx) => {
       const [grant] = await tx

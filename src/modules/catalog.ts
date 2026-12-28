@@ -17,7 +17,7 @@ import {
   users,
   wantedDetails,
 } from "../db/schema.js";
-import { createAuthGuards, resolveAuthUser } from "../lib/authz.js";
+import { createAuthGuards, resolveAuthUser, ROLE_RANK, type UserRole } from "../lib/authz.js";
 import { AppError } from "../lib/errors.js";
 import { runIdempotent } from "../lib/idempotency.js";
 import { consumeSecurityCounter } from "../lib/rateLimit.js";
@@ -303,7 +303,7 @@ export function registerCatalogRoutes(app: FastifyInstance, deps: CatalogModuleD
     if (!row) return null;
 
     const isOwner = viewer?.id === row.owner_id;
-    const isMod = viewer?.role === "moderator" || viewer?.role === "admin";
+    const isMod = viewer ? (ROLE_RANK[viewer.role as UserRole] ?? 0) >= ROLE_RANK.moderator : false;
     const isExpired = row.expires_at !== null && new Date(row.expires_at) <= new Date();
     const isPubliclyVisible = row.status === "active" && row.deleted_at === null && !isExpired;
 
@@ -999,7 +999,7 @@ export function registerCatalogRoutes(app: FastifyInstance, deps: CatalogModuleD
       .where(and(eq(listings.id, params.id), isNull(listings.deletedAt)))
       .limit(1);
 
-    if (!existing || (existing.ownerId !== authUser.id && authUser.role !== "admin")) {
+    if (!existing || (existing.ownerId !== authUser.id && ROLE_RANK[authUser.role] < ROLE_RANK.admin)) {
       throw new AppError(404, "NOT_FOUND", "Listing not found.");
     }
 

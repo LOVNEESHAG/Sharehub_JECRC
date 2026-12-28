@@ -13,7 +13,7 @@ import {
   reports,
   users,
 } from "../db/schema.js";
-import { createAuthGuards } from "../lib/authz.js";
+import { createAuthGuards, isStaffRole } from "../lib/authz.js";
 import { AppError } from "../lib/errors.js";
 import { runIdempotent } from "../lib/idempotency.js";
 import { enqueueEmailJob, type OutboxWorker } from "../lib/outbox.js";
@@ -642,7 +642,7 @@ export function registerBorrowRoutes(app: FastifyInstance, deps: BorrowModuleDep
       .limit(1);
 
     const isParty = row && (row.ownerId === authUser.id || row.borrowerId === authUser.id);
-    const isMod = authUser.role === "moderator" || authUser.role === "admin";
+    const isMod = isStaffRole(authUser.role);
     if (!row || (!isParty && !isMod)) {
       throw new AppError(404, "NOT_FOUND", "Borrow request not found.");
     }

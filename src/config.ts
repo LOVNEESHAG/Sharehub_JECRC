@@ -39,6 +39,10 @@ const envSchema = z
     SESSION_COOKIE_NAME: z.string().min(1).max(40).default("sh_session"),
     SESSION_IDLE_DAYS: z.coerce.number().int().min(1).max(30).default(14),
     SESSION_ABSOLUTE_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+    ADMIN_SESSION_COOKIE_NAME: z.string().min(1).max(40).default("sh_admin_session"),
+    ADMIN_SESSION_IDLE_HOURS: z.coerce.number().int().min(1).max(24).default(4),
+    ADMIN_SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).max(72).default(12),
+    MFA_ENCRYPTION_KEY: z.string().min(32, "MFA_ENCRYPTION_KEY must be at least 32 characters").optional(),
 
     EMAIL_PROVIDER: z.enum(["console", "resend", "brevo"]).default("console"),
     EMAIL_FALLBACK_PROVIDER: z.enum(["none", "resend", "brevo"]).default("none"),
@@ -73,6 +77,13 @@ const envSchema = z
           code: "custom",
           path: ["DATABASE_SSL"],
           message: "DATABASE_SSL must be true in staging/production",
+        });
+      }
+      if (!data.MFA_ENCRYPTION_KEY) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["MFA_ENCRYPTION_KEY"],
+          message: "MFA_ENCRYPTION_KEY is required in staging/production",
         });
       }
     }

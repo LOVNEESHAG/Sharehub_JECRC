@@ -15,6 +15,7 @@ import { registerAuthRoutes } from "./modules/auth.js";
 import { registerCatalogRoutes } from "./modules/catalog.js";
 import { registerBorrowRoutes } from "./modules/borrow.js";
 import { registerInteractionRoutes } from "./modules/interactions.js";
+import { registerModerationRoutes } from "./modules/moderation.js";
 
 export const REDACT_PATHS = [
   "req.headers.cookie",
@@ -22,9 +23,14 @@ export const REDACT_PATHS = [
   "*.password",
   "*.newPassword",
   "*.currentPassword",
+  "*.confirmPassword",
   "*.code",
+  "*.totpCode",
   "*.otp",
   "*.token",
+  "*.secret",
+  "*.mfaSecretEncrypted",
+  "*.recoveryCodes",
   "*.phone",
   "*.email",
   "*.proofDetails",
@@ -114,6 +120,9 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
     reply.header("X-Request-Id", request.id);
     reply.header("X-Robots-Tag", "noindex, nofollow");
     reply.header("X-Content-Type-Options", "nosniff");
+    if (request.url.startsWith("/api/v1/admin/")) {
+      reply.header("Cache-Control", "private, no-store");
+    }
     return payload;
   });
 
@@ -167,6 +176,13 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
   registerCatalogRoutes(app, { db: dbContext.db, config, storage });
   registerBorrowRoutes(app, { db: dbContext.db, config, outboxWorker });
   registerInteractionRoutes(app, { db: dbContext.db, config, outboxWorker });
+  registerModerationRoutes(app, {
+    db: dbContext.db,
+    pool: dbContext.pool,
+    config,
+    outboxWorker,
+    storage,
+  });
 
   return {
     app,

@@ -33,6 +33,7 @@ jobs:
       DATABASE_SSL: "false"
       OTP_HMAC_PEPPER: ci-test-otp-hmac-pepper-must-be-at-least-32-chars
       IP_HASH_SALT: ci-test-ip-hash-salt-must-be-at-least-32-chars-long
+      MFA_ENCRYPTION_KEY: ci-test-mfa-encryption-key-must-be-at-least-32-chars
       ALLOWED_ORIGINS: http://localhost:3001
       EMAIL_PROVIDER: console
       OUTBOX_WORKER_ENABLED: "false"

@@ -35,13 +35,26 @@ const tsvector = customType<{ data: string }>({
 });
 
 // Enums
-export const userRoleEnum = pgEnum("user_role", ["user", "moderator", "admin"]);
+export const userRoleEnum = pgEnum("user_role", [
+  "user",
+  "support",
+  "moderator",
+  "admin",
+  "super_admin",
+]);
 export const userStatusEnum = pgEnum("user_status", [
   "active",
   "restricted",
   "suspended",
   "banned",
   "deleted",
+]);
+export const sessionScopeEnum = pgEnum("session_scope", ["user", "admin"]);
+export const reportPriorityEnum = pgEnum("report_priority", [
+  "low",
+  "medium",
+  "high",
+  "critical",
 ]);
 export const otpPurposeEnum = pgEnum("otp_purpose", [
   "verify_email",
@@ -206,6 +219,9 @@ export const users = pgTable("users", {
   failedLoginCount: smallint("failed_login_count").notNull().default(0),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
   completedBorrowsCount: integer("completed_borrows_count").notNull().default(0),
+  mfaSecretEncrypted: text("mfa_secret_encrypted"),
+  mfaEnabledAt: timestamp("mfa_enabled_at", { withTimezone: true }),
+  mfaRecoveryCodesHash: text("mfa_recovery_codes_hash").array(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -216,6 +232,8 @@ export const sessions = pgTable("sessions", {
   userId: uuid("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
+  scope: sessionScopeEnum("scope").notNull().default("user"),
+  mfaVerifiedAt: timestamp("mfa_verified_at", { withTimezone: true }),
   userAgent: varchar("user_agent", { length: 256 }),
   ipHash: char("ip_hash", { length: 64 }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -453,6 +471,7 @@ export const reports = pgTable("reports", {
   targetType: targetTypeEnum("target_type").notNull(),
   targetId: uuid("target_id").notNull(),
   reason: reportReasonEnum("reason").notNull(),
+  priority: reportPriorityEnum("priority").notNull().default("medium"),
   details: varchar("details", { length: 1500 }),
   evidenceMetadata: jsonb("evidence_metadata").notNull().default([]),
   status: reportStatusEnum("status").notNull().default("open"),
@@ -561,3 +580,11 @@ export const securityCounters = pgTable(
   },
   (table) => [primaryKey({ columns: [table.scope, table.keyHash, table.windowStart] })],
 );
+
+export const platformSettings = pgTable("platform_settings", {
+  key: varchar("key", { length: 80 }).primaryKey(),
+  value: jsonb("value").notNull(),
+  description: varchar("description", { length: 200 }).notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

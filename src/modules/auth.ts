@@ -629,9 +629,11 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthModuleDeps): 
         ? "active"
         : user.status;
 
-    if (effectiveStatus === "banned" || effectiveStatus === "suspended") {
-      throw new AppError(403, "ACCOUNT_RESTRICTED", "Your account is currently suspended or banned.");
+    if (effectiveStatus === "banned") {
+      throw new AppError(403, "ACCOUNT_RESTRICTED", "Your account has been permanently banned.");
     }
+    // Note: suspended users may sign in ONLY to reach allow-listed appeal/logout routes;
+    // requireAuth() still rejects suspended sessions with 403 ACCOUNT_RESTRICTED everywhere else.
 
     if (user.emailVerifiedAt === null) {
       throw new AppError(403, "EMAIL_NOT_VERIFIED", "Please verify your email before signing in.");

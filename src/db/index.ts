@@ -42,6 +42,11 @@ export function createDb(config: AppConfig): DbContext {
     statement_timeout: config.DB_STATEMENT_TIMEOUT_MS,
   });
 
+  // Prevent idle-connection disconnects (e.g. Neon TLS resets) from crashing the process.
+  pool.on("error", (err) => {
+    console.error("[pg-pool] idle client error:", err.message);
+  });
+
   const db = drizzle(pool, { schema });
 
   async function ping(): Promise<boolean> {
