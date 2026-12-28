@@ -53,8 +53,9 @@ erDiagram
 
 ## 3. Native Enums
 
-- `user_role`: `'user' | 'moderator' | 'admin'`
+- `user_role`: `'user' | 'support' | 'moderator' | 'admin' | 'super_admin'` *(via `0004_admin_rbac_and_settings.sql` for `support` & `super_admin`; hierarchy: `user < support < moderator < admin < super_admin`)*
 - `user_status`: `'active' | 'restricted' | 'suspended' | 'banned' | 'deleted'`
+- `session_scope`: `'user' | 'admin'` *(via `0004`; isolates user cookie from admin cookie with zero duplicate session table)*
 - `otp_purpose`: `'verify_email' | 'reset_password' | 'change_email'`
 - `listing_kind`: `'lend' | 'sell' | 'lost' | 'found' | 'wanted'`
 - `listing_status`: `'draft' | 'active' | 'paused' | 'completed' | 'expired' | 'hidden' | 'removed'`
@@ -67,6 +68,7 @@ erDiagram
 - `contact_grant_status`: `'requested' | 'active' | 'expired' | 'revoked'`
 - `target_type`: `'listing' | 'user' | 'borrow_request' | 'enquiry' | 'claim'`
 - `report_reason`: `'scam' | 'spam' | 'prohibited_item' | 'harassment' | 'fake_listing' | 'privacy_leak' | 'dispute' | 'other'`
+- `report_priority`: `'low' | 'medium' | 'high' | 'critical'` *(via `0004`)*
 - `report_status`: `'open' | 'assigned' | 'reviewing' | 'resolved' | 'dismissed'`
 - `moderation_action_type`: `'warn' | 'restrict_user' | 'hide_listing' | 'restore_listing' | 'remove_listing' | 'suspend_user' | 'ban_user' | 'reinstate_user' | 'resolve_dispute' | 'redact_content'`
 - `appeal_status`: `'open' | 'under_review' | 'upheld' | 'overturned'`
@@ -98,6 +100,9 @@ erDiagram
 | `failed_login_count` | `SMALLINT` | `NOT NULL DEFAULT 0` |
 | `locked_until` | `TIMESTAMPTZ` | `NULL` |
 | `completed_borrows_count` | `INTEGER` | `NOT NULL DEFAULT 0 CHECK (>= 0)` |
+| `mfa_secret_encrypted` | `TEXT` | `NULL` *(via `0004`: AES-256-GCM encrypted TOTP secret for staff accounts only)* |
+| `mfa_enabled_at` | `TIMESTAMPTZ` | `NULL` *(via `0004`: mandatory for `super_admin` before `/admin/*` access)* |
+| `mfa_recovery_codes_hash` | `TEXT[]` | `NULL` *(via `0004`: SHA-256 hashed one-time recovery codes)* |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()` |
 | `deleted_at` | `TIMESTAMPTZ` | `NULL` |
 
@@ -108,6 +113,8 @@ Indexes: `UNIQUE (email)`, `(status) WHERE status <> 'active'`, `(default_commun
 | --- | --- | --- |
 | `token_hash` | `CHAR(64)` | **PK** (SHA-256 of 32-byte CSPRNG cookie value) |
 | `user_id` | `UUID` | `NOT NULL FK -> users(id) ON DELETE CASCADE` |
+| `scope` | `session_scope` | `NOT NULL DEFAULT 'user'` *(via `0004`: `'user'` = `sh_session`, `'admin'` = `sh_admin_session` w/ 4 h idle / 12 h max TTL)* |
+| `mfa_verified_at` | `TIMESTAMPTZ` | `NULL` *(via `0004`: required non-null for `super_admin` admin sessions)* |
 | `user_agent` | `VARCHAR(256)` | `NULL` |
 | `ip_hash` | `CHAR(64)` | `NULL` |
 | `expires_at` | `TIMESTAMPTZ` | `NOT NULL` (14 d idle / 30 d max absolute) |
@@ -332,8 +339,9 @@ Indexes: `(grantee_id, status) WHERE status = 'active'`, `(expires_at) WHERE sta
 
 ### 4.6 Moderation, Appeals & Immutable Audit
 
-- **`reports`**: `id UUID PK`, `reporter_id UUID FK`, `target_type target_type NOT NULL`, `target_id UUID NOT NULL`, `reason report_reason NOT NULL`, `details VARCHAR(1500) NULL`, `evidence_metadata JSONB NOT NULL DEFAULT '[]'` (sanitized internal refs/timestamps, never untrusted HTML), `status report_status NOT NULL DEFAULT 'open'`, `assigned_moderator_id UUID NULL FK`, `resolved_by UUID NULL FK`, `resolution_note VARCHAR(500) NULL`, `resolved_at TIMESTAMPTZ NULL`, `created_at`, `updated_at`.
+- **`reports`**: `id UUID PK`, `reporter_id UUID FK`, `target_type target_type NOT NULL`, `target_id UUID NOT NULL`, `reason report_reason NOT NULL`, `priority report_priority NOT NULL DEFAULT 'medium'` *(via `0004`)*, `details VARCHAR(1500) NULL`, `evidence_metadata JSONB NOT NULL DEFAULT '[]'` (sanitized internal refs/timestamps, never untrusted HTML), `status report_status NOT NULL DEFAULT 'open'`, `assigned_moderator_id UUID NULL FK`, `resolved_by UUID NULL FK`, `resolution_note VARCHAR(500) NULL`, `resolved_at TIMESTAMPTZ NULL`, `created_at`, `updated_at`.
   - Partial unique: `UNIQUE (reporter_id, target_type, target_id) WHERE status IN ('open','assigned','reviewing')`.
+  - Priority queue index (`0004`): `(priority DESC, created_at ASC) WHERE status IN ('open','assigned','reviewing')`.
 - **`moderation_actions`** (append-only via trigger): `id UUID PK`, `moderator_id UUID FK`, `target_type`, `target_id`, `action moderation_action_type NOT NULL`, `reason VARCHAR(500) NOT NULL`, `related_report_id UUID NULL FK`, `expires_at TIMESTAMPTZ NULL` (for restrictions/suspensions), `created_at`.
 - **`appeals`**: `id UUID PK`, `moderation_action_id UUID NOT NULL FK -> moderation_actions(id) ON DELETE RESTRICT`, `appellant_id UUID NOT NULL FK -> users(id) ON DELETE RESTRICT`, `reason VARCHAR(1500) NOT NULL`, `status appeal_status NOT NULL DEFAULT 'open'`, `reviewed_by UUID NULL FK`, `decision_note VARCHAR(500) NULL`, `decided_at TIMESTAMPTZ NULL`, `created_at`, `updated_at`.
   - Partial unique: `UNIQUE (moderation_action_id, appellant_id) WHERE status IN ('open','under_review')` (one open appeal per action).
@@ -348,6 +356,12 @@ Indexes: `(grantee_id, status) WHERE status = 'active'`, `(expires_at) WHERE sta
   - Index: `(next_run_at) WHERE status IN ('pending','failed')`, `(status, created_at) WHERE status = 'dead'`.
 - **`idempotency_keys`**: PK `(user_id, key, method, path)`, `request_hash CHAR(64) NOT NULL`, `response_status SMALLINT NULL`, `response_body JSONB NULL`, `expires_at TIMESTAMPTZ NOT NULL`, `created_at`.
 - **`security_counters`**: PK `(scope, key_hash, window_start)`, `count INTEGER NOT NULL DEFAULT 1`, `expires_at TIMESTAMPTZ NOT NULL`.
+- **`platform_settings`** *(via `0004_admin_rbac_and_settings.sql`)*: `key VARCHAR(80) PK`, `value JSONB NOT NULL`, `description VARCHAR(200) NOT NULL`, `updated_by UUID NULL FK -> users(id) ON DELETE SET NULL`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`. Seeded defaults: `max_listings_per_user_day`, `max_images_per_listing`, `max_claims_per_user_day`, `max_reports_per_user_day`, `borrow_pending_timeout_hours`, `maintenance_mode`, `registrations_enabled`. Every update writes an `audit_events` row (`settings.updated`).
+
+### Incremental Migration Plan (`0004_admin_rbac_and_settings.sql` — Phase 5)
+- **Zero duplicate tables:** Reuses `users`, `sessions`, `reports`, `moderation_actions`, `appeals`, `audit_events`, `categories`, and `communities`. Only adds 1 tiny table (`platform_settings`).
+- **Backward compatible:** All existing rows in `sessions` default to `scope = 'user'`; existing `reports` default to `priority = 'medium'`; existing user MFA columns stay `NULL`. Zero impact on completed Phases 0–3.
+- **Rollback:** Safe forward-only migration on Postgres enums (`support`/`super_admin` values are harmless if unused); drop `platform_settings` & added columns via compensating SQL only if reverting Phase 5 before launch.
 
 ---
 

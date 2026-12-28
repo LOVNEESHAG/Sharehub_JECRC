@@ -201,30 +201,43 @@ flowchart LR
 
 ---
 
-## Phase 5 — Reports, Moderation, Appeals & Operations
+## Phase 5 — Admin Auth, RBAC, Moderation, Dashboard, Settings & Operations
 
-- **Objective:** Full safety, dispute resolution, appeals, immutable audit verification, ops monitoring endpoints, and cross-module security test suite before starting frontend.
+- **Objective:** Integrate the complete **dedicated Admin Auth + 4-tier Staff RBAC (`support`, `moderator`, `admin`, `super_admin`) + Moderation + Dashboard + Platform Settings + Appeals + Ops** into ShareHub without duplicating tables or breaking Phases 0–3.
 - **Dependencies:** Phases 3 & 4 gates 100% green.
-- **Files:** `src/modules/moderation.ts`, `src/app.ts`, `tests/moderation.test.ts`, `tests/security.test.ts`.
-- **Database changes:** None.
+- **Database changes (1 incremental, backward-compatible migration — NO rework to Phases 0–3):**
+  - `src/db/migrations/0004_admin_rbac_and_settings.sql`:
+    - Extend `user_role` enum with `'support'`, `'super_admin'`
+    - Add `session_scope` enum (`'user' | 'admin'`) + `sessions.scope` (default `'user'`) + `sessions.mfa_verified_at`
+    - Add `users.mfa_secret_encrypted`, `users.mfa_enabled_at`, `users.mfa_recovery_codes_hash`
+    - Add `report_priority` enum + `reports.priority` (default `'medium'`) + priority queue index
+    - Add 1 new table: `platform_settings` (seeded operational limits & flags)
+- **Files:** `src/db/migrations/0004_admin_rbac_and_settings.sql`, `src/db/schema.ts` (update), `src/config.ts` (`MFA_ENCRYPTION_KEY`), `src/lib/authz.ts` (`requireAdminAuth` / `scope='admin'` / MFA check / step-up guard), `src/lib/security.ts` (AES-256-GCM + RFC 6238 TOTP via `node:crypto` — **0 new npm deps**), `src/modules/moderation.ts` (admin auth + dashboard + users + listings + borrows + reports + appeals + categories/communities + settings + audit + ops), `src/app.ts`, `tests/moderation.test.ts`, `tests/security.test.ts`.
 - **Implementation checklist:**
-  - [ ] Reports (`POST /reports`, `GET /admin/reports`, `assign`, `resolve`) w/ categories, evidence metadata validation, 10/day quota, dup open `409`
-  - [ ] Listing moderation (`hide`/`restore`/`remove`) & borrow dispute resolution (`completed`/`cancelled`) — unfreezes slot, resolves linked report, notifies both parties
-  - [ ] User moderation (`warn`/`restrict` for Mod; `suspend`/`ban`/`reinstate` for **Admin only**) — **immediate session revocation** + grant revocation + cannot target self or higher role
-  - [ ] **Appeals workflow** (`POST /appeals`, `GET /admin/appeals`, `POST /admin/appeals/:id/decide`) — suspended user allow-listed to submit/view own appeal; `overturned` triggers reinstatement + audit event
-  - [ ] Admin ops: `GET /admin/audit-events`, `GET /admin/ops/status`, `POST /admin/ops/outbox/:jobId/replay`, `/admin/communities` CRUD
-  - [ ] Complete retention/cleanup job inside worker (expired OTPs, sessions, idempotency keys, counters, sent non-dead emails > 30 d, orphan images, expired grants, 90 d L&F proof redaction)
+  - [ ] Migration `0004` + `platform_settings` seed + `--promote-super-admin <email>` CLI in `seed.ts` (zero public admin registration!)
+  - [ ] Dedicated admin auth (`sh_admin_session`, `scope='admin'`, 4 h idle / 12 h max, 5-fail/30-min lockout, generic `401` for non-staff, admin password reset revoking all sessions)
+  - [ ] TOTP MFA (`setup`/`confirm`/`verify`, mandatory for `super_admin`, AES-256-GCM secret, 10 SHA-256 recovery codes, DB-throttled 5/15 min)
+  - [ ] Step-up confirmation (`confirmPassword` + `totpCode`) for `ban`, staff role changes, and `platform_settings` updates
+  - [ ] Admin Dashboard (`GET /admin/dashboard`): users (total/active/suspended), listings, borrow activity, pending approvals, open reports by priority, ops health
+  - [ ] User Mgmt (`GET /admin/users`, `/:id`, `POST /:id/moderate`, `POST /:id/role` for `super_admin` only; immediate session + grant revocation; cannot target self or equal/higher role)
+  - [ ] Listing & Taxonomy Mgmt (`GET /admin/listings`, `POST /:id/moderate`, `/admin/categories`, `/admin/communities`)
+  - [ ] Borrow & Dispute Mgmt (`GET /admin/borrow-requests`, `POST /:id/resolve-dispute` — unfreezes GiST slot)
+  - [ ] Reports (`POST /reports`, `GET /admin/reports` priority-sorted, `assign` w/ priority, `resolve`)
+  - [ ] Appeals (`POST /appeals` allow-listed for suspended users, `GET /admin/appeals`, `decide` — cannot decide own action; overturn reinstates)
+  - [ ] Platform Settings (`GET /admin/settings`, `PATCH /admin/settings/:key` `super_admin` only w/ before/after audit)
+  - [ ] Audit Logs (`GET /admin/audit-events`, immutable, zero secrets/OTPs/tokens) & Ops (`GET /admin/ops/status`, `POST /admin/ops/outbox/:jobId/replay`)
+  - [ ] Worker retention/cleanup sweep (expired OTPs, sessions, idempotency keys, counters, sent non-dead emails > 30 d, orphan images, expired grants, 90 d L&F proof redaction) + `pool.on('error', ...)` SRE listener
 - **Automated test checklist:**
-  - [ ] Integration: report → assign → resolve; listing hide/restore removes/restores from public search & sitemap
-  - [ ] Integration: dispute resolution unfreezes GiST slot so new booking works
-  - [ ] Security: mod cannot ban/suspend/read audit logs/decide appeals (`403`); user cannot reach `/admin/*` (`403`); banned user's existing cookie fails immediately on next request (`401`)
-  - [ ] Integration: suspended user *can* submit own appeal (`201`), *cannot* create listings/requests (`403`); overturned appeal reinstates cleanly
-  - [ ] Cross-module `tests/security.test.ts`: IDOR matrix across all entities, mass-assignment across all `PATCH`/`POST`, CORS origin rejection, CSRF enforcement, security headers + `X-Robots-Tag: noindex`, spoofed `X-Forwarded-For` test
-  - [ ] Ops: dead-letter email replay re-queues job & logs audit; cleanup job purges expired rows without touching active data
+  - [ ] Migration: `0004` applies cleanly on existing Phase 0–3 DB without affecting existing user sessions (`scope='user'`)
+  - [ ] Admin Auth & MFA: user cookie rejected on `/admin/*` (`401`); non-staff gets generic `401` on `/admin/auth/login`; `super_admin` blocked from `/admin/dashboard` until MFA setup + verified; recovery code single-use; 5 fails trigger 30-min lockout
+  - [ ] RBAC matrix: `support` cannot moderate/ban/settings; `moderator` cannot ban/suspend/read audit/decide appeals; `admin` cannot update `platform_settings` or change staff roles; `super_admin` requires step-up auth for sensitive ops
+  - [ ] Integration: dashboard stats accuracy, report assign/priority/resolve, listing hide/restore, dispute resolution unfreezing GiST slot, appeal overturn reinstating user, `platform_settings` audit trail
+  - [ ] Security: banned user's existing cookies fail immediately (`401`); cannot self-ban or target higher role; cross-module `tests/security.test.ts` (IDOR matrix, mass-assignment, CORS, CSRF, headers, `X-Forwarded-For`)
+  - [ ] Ops: dead-letter replay + cleanup sweep preserve active data
 - **Verification & Completion Criteria — Backend Complete! (blocks Phase 6):**
   - [ ] Evidence: **ALL** Phases 0–5 tests green in GitHub Actions against real PG16
-  - [ ] Evidence: `npm audit --audit-level=high` clean (or triaged in commit note)
-  - [ ] Evidence: Backend deployed to **Render Free staging (Singapore)** + **Neon Free staging** + R2 + Resend verified end-to-end (`GET /health/ready` green)
+  - [ ] Evidence: `npm audit --audit-level=high` clean
+  - [ ] Evidence: Backend deployed to **Render Free staging (Singapore)** + **Neon Free staging** + R2 + Resend verified (`GET /health/ready` green)
   - [ ] `API.md` frozen as v1 contract for Phase 6
 
 ---
@@ -235,7 +248,7 @@ flowchart LR
 - **Dependencies:** Phase 5 gate 100% green & staging API live.
 - **Scope:** `web/` Next.js App Router (TypeScript) deployed to **Cloudflare Pages Free** (NOT Vercel Hobby!):
   - Public SSR/ISR pages: discovery home, `/c/[community]`, `/category/[slug]`, `/c/[community]/[category]` (only ≥ 3 active listings), `/borrow/[community]/[slug]`, `/buy-sell/...`, `/lost-found/...`, `/wanted/...`, dynamic `301` slug redirects, chunked `/sitemap.xml` + `robots.txt`, OpenGraph, JSON-LD `Product`/`Offer`.
-  - Private `noindex, nofollow` routes: auth/OTP, create/edit listing + direct R2 quarantine upload + confirm flow, Borrow dashboard (date picker w/ blocked ranges, approve, handover/return, **prominent cash-only disclaimer!**), Enquiries, L&F private claims, Contact reveal viewer, Account/Email change, Admin/Moderation/Appeals/Ops console.
+  - Private `noindex, nofollow` routes: auth/OTP, create/edit listing + direct R2 quarantine upload + confirm flow, Borrow dashboard (date picker w/ blocked ranges, approve, handover/return, **prominent cash-only disclaimer!**), Enquiries, L&F private claims, Contact reveal viewer, Account/Email change, **and dedicated Admin Panel (`/admin/login` w/ MFA setup/verify, dashboard KPIs, users, listings, borrows/disputes, reports w/ priority, appeals, categories/communities, platform settings, immutable audit logs, ops health)** (`sh_admin_session` cookie, RBAC-gated UI matching server permissions).
 - **Implementation checklist:**
   - [ ] Server-side metadata, canonical URLs, `301` redirects on `canonicalMismatch`, `noindex, follow` on filter/search query URLs
   - [ ] Strict frontend CSP (`default-src 'self'`, `img-src` restricted to R2 public CDN), zero `dangerouslySetInnerHTML` on user text

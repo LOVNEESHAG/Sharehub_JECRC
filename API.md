@@ -118,20 +118,47 @@ Codes: `VALIDATION_ERROR` (400), `UNAUTHORIZED` (401), `EMAIL_NOT_VERIFIED` (403
 
 ---
 
-## 7. Reports, Moderation, Appeals & Admin
+## 7. Dedicated Admin Auth, RBAC, Dashboard, Moderation, Settings & Audit
 
-| Method | Endpoint | Auth | Role / Idem | Request / Query | Response | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| `POST` | `/reports` | User | Verified, **Idem: Yes** | `{ targetType, targetId, reason, details? }` | `201 { report }` | DB quota 10/day; dup open → `409` |
-| `GET` | `/admin/reports` | Mod/Admin | `moderator`/`admin` | `?status=&assignedTo=&cursor=` | `200 { data, nextCursor }` | Oldest-first queue |
-| `POST` | `/admin/reports/:id/assign` | Mod/Admin | `moderator`/`admin` | `{ moderatorId? }` (defaults self) | `200 { report }` | Sets `status='assigned'`/`reviewing` |
-| `POST` | `/admin/reports/:id/resolve` | Mod/Admin | `moderator`/`admin`, **Idem: Yes** | `{ status: 'resolved'\|'dismissed', resolutionNote }` | `200 { report }` | Writes `audit_events` |
-| `POST` | `/admin/listings/:id/moderate` | Mod/Admin | `moderator`/`admin` | `{ action: 'hide'\|'restore'\|'remove', reason }` | `200 { listing }` | Writes `moderation_actions` + `audit_events` + email |
-| `POST` | `/admin/borrow-requests/:id/resolve-dispute` | Mod/Admin | `moderator`/`admin`, **Idem: Yes** | `{ outcome: 'completed'\|'cancelled', resolutionNote }` | `200 { request }` | Unfreezes slot, resolves report, notifies both parties |
-| `GET` | `/admin/users` | Mod/Admin | `moderator`/`admin` | `?q=&status=&cursor=` | `200 { data, nextCursor }` | Excludes `password_hash` |
-| `POST` | `/admin/users/:id/moderate` | Mod (`warn`/`restrict`) / **Admin** (`suspend`/`ban`/`reinstate`) | Role-enforced, **Idem: Yes** | `{ action, reason, expiresAt? }` | `200 { user }` | **Immediate session revocation** on suspend/ban; cannot target self or higher role |
-| `POST` | `/appeals` | User | Subject of action, **Idem: Yes** | `{ moderationActionId, reason }` | `201 { appeal }` | Allowed even if suspended (special allow-list for own appeals!) |
-| `GET` | `/admin/appeals` | **Admin** | `admin` | `?status=open&cursor=` | `200 { data, nextCursor }` | Appeals queue |
-| `POST` | `/admin/appeals/:id/decide` | **Admin** | `admin`, **Idem: Yes** | `{ status: 'upheld'\|'overturned', decisionNote }` | `200 { appeal }` | Overturn automatically triggers reinstatement action + audit event |
-| `GET` | `/admin/audit-events` | **Admin** | `admin` | `?entityType=&entityId=&actorId=&cursor=` | `200 { data, nextCursor }` | Immutable read-only log |
-| `GET`/`POST`/`PATCH` | `/admin/communities` | **Admin** | `admin` | Community CRUD | `200`/`201` | Curates discovery & SEO localities |
+> **Session isolation:** All `/admin/*` endpoints (except `/admin/auth/login` and `/admin/auth/forgot-password` / `/admin/auth/reset-password`) require the dedicated **`sh_admin_session`** cookie (`sessions.scope = 'admin'`, 4 h idle / 12 h max TTL). Regular user cookies (`sh_session`) are **rejected with `401`**. **`super_admin`** sessions additionally require `mfa_verified_at IS NOT NULL` (except `/admin/auth/mfa/*` setup/verify). **No public admin registration endpoint exists.**
+>
+> **Role hierarchy:** `user < support < moderator < admin < super_admin`. Sensitive actions (`suspend`/`ban`, `settings` update, staff role changes) require step-up `confirmPassword` (and `totpCode` when MFA enabled).
+
+### 7.1 Admin Authentication (`/admin/auth`)
+
+| Method | Endpoint | Auth | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/admin/auth/login` | Public (staff only) | Stricter DB rate limit (5 fails → 30 min lock); generic `401` for non-staff/bad creds; if MFA enabled, returns `{ mfaRequired: true }` with unverified admin session (only `/admin/auth/mfa/verify` allowed); if `super_admin` w/o MFA, returns `{ mfaSetupRequired: true }` (only `/admin/auth/mfa/setup` & `confirm` allowed) |
+| `POST` | `/admin/auth/mfa/setup` | Admin session | Generates RFC 6238 TOTP secret (AES-256-GCM encrypted at rest) + `otpauth://` URI |
+| `POST` | `/admin/auth/mfa/confirm` | Admin session | Verifies 6-digit TOTP code, enables MFA, returns **10 one-time recovery codes** (shown once, stored SHA-256 hashed), sets `mfa_verified_at` |
+| `POST` | `/admin/auth/mfa/verify` | Admin session | Verifies TOTP or single-use recovery code (DB-throttled: 5/15 min), sets `mfa_verified_at` + rotates token |
+| `POST` | `/admin/auth/logout` | Admin session | Revokes current `admin` session & clears `sh_admin_session` |
+| `POST` | `/admin/auth/forgot-password` / `/reset-password` | Public | Anti-enum `202`; OTP-based reset revokes **all** user + admin sessions |
+| `GET` | `/admin/auth/me` | Admin session | Returns staff identity, role, MFA status |
+
+### 7.2 Dashboard, Users, Listings, Borrows, Reports, Appeals, Settings & Audit
+
+| Method | Endpoint | Min Role | Request / Query | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/admin/dashboard` | `support` | — | `200 { stats }` | Total/active/suspended users, total/active listings, borrow activity by status, pending approvals, open reports by priority, ops alerts |
+| `GET` | `/admin/users` | `support` | `?q=&role=&status=&cursor=` | `200 { data, nextCursor }` | Search/view users (excludes `password_hash`, `mfa_*`) |
+| `GET` | `/admin/users/:id` | `support` | — | `200 { user, activity }` | Recent listings, borrows, reports, moderation actions |
+| `POST` | `/admin/users/:id/moderate` | `moderator` (`warn`/`restrict`) / `admin` (`suspend`/`ban`/`reinstate`) | `{ action, reason, expiresAt?, confirmPassword? }` | `200 { user }` | **Immediate session + grant revocation** on suspend/ban; cannot target self or equal/higher role |
+| `POST` | `/admin/users/:id/role` | **`super_admin`** | `{ role, reason, confirmPassword, totpCode }` | `200 { user }` | Step-up auth; revokes target's admin sessions on change; writes `audit_events` |
+| `GET` | `/admin/listings` | `support` | `?status=&kind=&reportedOnly=&q=&cursor=` | `200 { data, nextCursor }` | All listings incl. hidden/removed/reported |
+| `POST` | `/admin/listings/:id/moderate` | `moderator` | `{ action: 'hide'\|'restore'\|'remove', reason }` | `200 { listing }` | Writes `moderation_actions` + `audit_events` + owner email |
+| `GET` | `/admin/borrow-requests` | `support` | `?status=&disputedOnly=&cursor=` | `200 { data, nextCursor }` | Monitor transactions, cancellations, disputes |
+| `POST` | `/admin/borrow-requests/:id/resolve-dispute` | `support` | `{ outcome: 'completed'\|'cancelled', resolutionNote }` | `200 { request }` | Unfreezes GiST slot, resolves report, notifies both parties |
+| `POST` | `/reports` | User | `{ targetType, targetId, reason, details? }` | `201 { report }` | DB quota 10/day; dup open → `409` |
+| `GET` | `/admin/reports` | `support` | `?status=&priority=&assignedTo=&cursor=` | `200 { data, nextCursor }` | Sorted `priority DESC, created_at ASC` |
+| `POST` | `/admin/reports/:id/assign` | `moderator` | `{ moderatorId?, priority? }` | `200 { report }` | Sets assignment & priority |
+| `POST` | `/admin/reports/:id/resolve` | `moderator` | `{ status: 'resolved'\|'dismissed', resolutionNote }` | `200 { report }` | Writes `audit_events` |
+| `POST` | `/appeals` | User | `{ moderationActionId, reason }` | `201 { appeal }` | Allow-listed for suspended users |
+| `GET` | `/admin/appeals` | `admin` | `?status=open&cursor=` | `200 { data, nextCursor }` | Appeals queue |
+| `POST` | `/admin/appeals/:id/decide` | `admin` | `{ status: 'upheld'\|'overturned', decisionNote }` | `200 { appeal }` | Cannot decide appeal on own action; overturn reinstates |
+| `GET`/`POST`/`PATCH` | `/admin/categories` & `/admin/communities` | `admin` | CRUD payload | `200`/`201` | Manages discovery/SEO taxonomy + writes `audit_events` |
+| `GET` | `/admin/settings` | `admin` | — | `200 { settings }` | Operational limits & flags |
+| `PATCH` | `/admin/settings/:key` | **`super_admin`** | `{ value, reason, confirmPassword, totpCode }` | `200 { setting }` | Step-up auth; writes before/after in `audit_events` |
+| `GET` | `/admin/audit-events` | `admin` | `?entityType=&entityId=&actorId=&action=&cursor=` | `200 { data, nextCursor }` | Immutable read-only log (never contains secrets/OTPs/tokens) |
+| `GET` | `/admin/ops/status` | `admin` | — | `200 { ops }` | System health, worker heartbeat, dead-letter emails, orphan uploads |
+| `POST` | `/admin/ops/outbox/:jobId/replay` | `admin` | — | `200 { job }` | Re-queues dead email job + audit log |
