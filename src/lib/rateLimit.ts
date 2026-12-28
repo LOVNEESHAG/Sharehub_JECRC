@@ -27,7 +27,14 @@ export async function registerRateLimit(app: FastifyInstance): Promise<void> {
 export async function consumeSecurityCounter(
   db: Database,
   params: {
-    scope: "otp_send" | "otp_verify" | "login" | "claim_create" | "report_create" | "listing_create";
+    scope:
+      | "otp_send"
+      | "otp_verify"
+      | "login"
+      | "search"
+      | "claim_create"
+      | "report_create"
+      | "listing_create";
     rawKey: string;
     salt: string;
     windowSeconds: number;

@@ -6,11 +6,13 @@ import helmet from "@fastify/helmet";
 import type { AppConfig } from "./config.js";
 import type { DbContext } from "./db/index.js";
 import { createEmailProvider, type EmailProvider } from "./lib/email.js";
+import { createStorageAdapter, type StorageAdapter } from "./lib/storage.js";
 import { AppError, formatErrorEnvelope, toPublicError } from "./lib/errors.js";
 import { enforceCsrfOrigin } from "./lib/authz.js";
 import { registerRateLimit } from "./lib/rateLimit.js";
 import { OutboxWorker } from "./lib/outbox.js";
 import { registerAuthRoutes } from "./modules/auth.js";
+import { registerCatalogRoutes } from "./modules/catalog.js";
 
 export const REDACT_PATHS = [
   "req.headers.cookie",
@@ -31,6 +33,7 @@ export interface BuildAppOptions {
   config: AppConfig;
   dbContext: DbContext;
   emailProvider?: EmailProvider;
+  storage?: StorageAdapter;
 }
 
 export interface BuiltApp {
@@ -43,6 +46,7 @@ export interface BuiltApp {
 export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
   const { config, dbContext } = options;
   const emailProvider = options.emailProvider ?? createEmailProvider(config);
+  const storage = options.storage ?? createStorageAdapter(config);
   let shuttingDown = false;
 
   const trustProxy =
@@ -158,6 +162,7 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
   });
 
   registerAuthRoutes(app, { db: dbContext.db, config, outboxWorker });
+  registerCatalogRoutes(app, { db: dbContext.db, config, storage });
 
   return {
     app,

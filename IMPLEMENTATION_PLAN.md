@@ -132,21 +132,21 @@ flowchart LR
 - **Files:** `src/modules/catalog.ts`, `src/lib/storage.ts` (R2 quarantine + public buckets, magic bytes, `sharp` EXIF strip/WebP re-encode, fake test adapter), `src/app.ts`, `tests/catalog.test.ts`.
 - **Database changes:** None (unless search weight tuning requires a small delta migration).
 - **Implementation checklist:**
-  - [ ] `/communities`, `/categories`, `/listings` (FTS + filters + deterministic `(sort, id)` cursor), `/listings/:shortId` (incl. `seo` + `canonicalMismatch`), `/my/listings`, `POST/PATCH/DELETE /listings` (atomic base + detail table txn; `kind` immutable; `Idempotency-Key`)
-  - [ ] Full **12-step upload lifecycle** (`SECURITY.md` §2): private quarantine bucket presign (`POST .../presign`) → `HEAD` + magic bytes + pixel/size caps + `sharp` EXIF/GPS strip (concurrency 1) + WebP re-encode + promote to public bucket + delete quarantine (`POST .../confirm`) + orphan cleanup sweep
-  - [ ] `GET /api/v1/seo/sitemap-data` (chunked ≤ 50k URLs; excludes expired/deleted/hidden/empty hubs; combos require ≥ 3 active listings)
-  - [ ] Search abuse guard: `q` ≤ 100 chars, `limit` ≤ 50, stricter rate limit (30/min/IP)
+  - [x] `/communities`, `/categories`, `/listings` (FTS + filters + deterministic `(sort, id)` cursor), `/listings/:shortId` (incl. `seo` + `canonicalMismatch`), `/my/listings`, `POST/PATCH/DELETE /listings` (atomic base + detail table txn; `kind` immutable; `Idempotency-Key`)
+  - [x] Full **12-step upload lifecycle** (`SECURITY.md` §2): private quarantine bucket presign (`POST .../presign`) → `HEAD` + magic bytes + pixel/size caps + `sharp` EXIF/GPS strip (concurrency 1) + WebP re-encode + promote to public bucket + delete quarantine (`POST .../confirm`) + orphan cleanup sweep *(cleanup sweep scheduled in Phase 5 worker)*
+  - [x] `GET /api/v1/seo/sitemap-data` (chunked ≤ 50k URLs; excludes expired/deleted/hidden/empty hubs; combos require ≥ 3 active listings)
+  - [x] Search abuse guard: `q` ≤ 100 chars, `limit` ≤ 50, stricter rate limit (30/min/IP)
 - **Automated test checklist:**
-  - [ ] Integration: CRUD for all 5 kinds inserts/updates base + exact detail table; mismatched detail payload rejected (`400`)
-  - [ ] Integration: FTS relevance, filters, freeOnly, deterministic cursor pagination (no duplicates/skips with equal timestamps)
-  - [ ] Security (upload 12-step): disguised SVG/HTML/EXE `.jpg` rejected & temp object deleted; >5 MB / >4096 px bomb rejected; EXIF GPS stripped (assert metadata absent on approved WebP!); `initiated` image never returned in public listing
-  - [ ] Concurrency: parallel presign requests cannot exceed 5-image cap (row lock)
-  - [ ] Security/Privacy: public listing DTO & sitemap contain zero `phone`, `email`, exact address, hidden/deleted/expired listings; `404` on editing another user's listing
-  - [ ] SEO: title edit regenerates `slug`, preserves immutable `short_id`, returns `canonicalMismatch: true`; empty community/combo omitted from sitemap
+  - [x] Integration: CRUD for all 5 kinds inserts/updates base + exact detail table; mismatched detail payload rejected (`400`)
+  - [x] Integration: FTS relevance, filters, freeOnly, deterministic cursor pagination (no duplicates/skips with equal timestamps)
+  - [x] Security (upload 12-step): disguised SVG/HTML/EXE `.jpg` rejected & temp object deleted; >5 MB / >4096 px bomb rejected; EXIF GPS stripped (assert metadata absent on approved WebP!); `initiated` image never returned in public listing
+  - [x] Concurrency: parallel presign requests cannot exceed 5-image cap (row lock)
+  - [x] Security/Privacy: public listing DTO & sitemap contain zero `phone`, `email`, exact address, hidden/deleted/expired listings; `404` on editing another user's listing
+  - [x] SEO: title edit regenerates `slug`, preserves immutable `short_id`, returns `canonicalMismatch: true`; empty community/combo omitted from sitemap
 - **Verification & Completion Criteria (blocks Phase 3):**
-  - [ ] Evidence: `tests/catalog.test.ts` + full CI suite green
-  - [ ] Evidence: staging test uploads real JPEG w/ GPS EXIF to R2 quarantine → confirms promoted WebP in public bucket has **zero EXIF** and quarantine object is deleted
-  - [ ] Evidence: quarantine bucket verified non-public; 48 h lifecycle auto-expire rule configured
+  - [x] Evidence: `tests/catalog.test.ts` + full suite (**22/22 passed**) green against Neon PG16 (`br-dawn-wave-bsq5h535`), `npm audit --audit-level=high` exit `0`
+  - [ ] Evidence: staging test uploads real JPEG w/ GPS EXIF to R2 quarantine → confirms promoted WebP in public bucket has **zero EXIF** and quarantine object is deleted *(pending Cloudflare R2 bucket setup)*
+  - [ ] Evidence: quarantine bucket verified non-public; 48 h lifecycle auto-expire rule configured *(pending Cloudflare R2 bucket setup)*
 
 ---
 

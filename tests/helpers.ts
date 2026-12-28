@@ -5,6 +5,7 @@ import { createDb, isSslDatabaseUrl, loadEnvFiles, type DbContext } from "../src
 loadEnvFiles();
 import { buildApp, type BuiltApp } from "../src/app.js";
 import type { EmailMessage, EmailProvider } from "../src/lib/email.js";
+import type { AllowedImageMime, StorageAdapter, StorageObjectHead } from "../src/lib/storage.js";
 
 export class FakeEmailProvider implements EmailProvider {
   readonly name = "fake";
@@ -17,6 +18,52 @@ export class FakeEmailProvider implements EmailProvider {
     }
     this.sent.push(message);
     return { provider: this.name, messageId: `fake-${this.sent.length}` };
+  }
+}
+
+export class InMemoryStorageAdapter implements StorageAdapter {
+  readonly enabled = true;
+  readonly quarantine = new Map<string, { body: Buffer; contentType: string }>();
+  readonly publicObjects = new Map<string, { body: Buffer; contentType: string }>();
+
+  async presignQuarantinePut(params: {
+    key: string;
+    contentType: AllowedImageMime;
+    contentLength: number;
+  }): Promise<string> {
+    return `https://quarantine.test/${params.key}`;
+  }
+
+  async headQuarantine(key: string): Promise<StorageObjectHead> {
+    const obj = this.quarantine.get(key);
+    if (!obj) return { exists: false, contentLength: 0 };
+    return { exists: true, contentLength: obj.body.length, contentType: obj.contentType };
+  }
+
+  async getQuarantineBytes(key: string): Promise<Buffer> {
+    const obj = this.quarantine.get(key);
+    if (!obj) throw new Error("Object missing in quarantine");
+    return obj.body;
+  }
+
+  async deleteQuarantine(key: string): Promise<void> {
+    this.quarantine.delete(key);
+  }
+
+  async putPublicObject(params: {
+    key: string;
+    body: Buffer;
+    contentType: "image/webp";
+  }): Promise<void> {
+    this.publicObjects.set(params.key, { body: params.body, contentType: params.contentType });
+  }
+
+  async deletePublic(key: string): Promise<void> {
+    this.publicObjects.delete(key);
+  }
+
+  getPublicUrl(key: string): string {
+    return `https://cdn.test/${key}`;
   }
 }
 
@@ -62,13 +109,15 @@ export async function createRealTestApp(): Promise<{
   built: BuiltApp;
   dbContext: DbContext;
   email: FakeEmailProvider;
+  storage: InMemoryStorageAdapter;
   config: AppConfig;
 }> {
   const config = makeTestConfig();
   const dbContext = createDb(config);
   const email = new FakeEmailProvider();
-  const built = await buildApp({ config, dbContext, emailProvider: email });
-  return { built, dbContext, email, config };
+  const storage = new InMemoryStorageAdapter();
+  const built = await buildApp({ config, dbContext, emailProvider: email, storage });
+  return { built, dbContext, email, storage, config };
 }
 
 export const HAS_TEST_DB = Boolean(resolveTestDatabaseUrl());
