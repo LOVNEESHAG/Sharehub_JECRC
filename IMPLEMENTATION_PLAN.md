@@ -185,19 +185,19 @@ flowchart LR
 - **Files:** `src/modules/interactions.ts`, `src/lib/authz.ts` (contact grant read/revoke helper), `src/app.ts`, `tests/interactions.test.ts`.
 - **Database changes:** None.
 - **Implementation checklist:**
-  - [ ] Enquiries (`POST /listings/:shortId/enquiries`, `GET /enquiries`, `POST /enquiries/:id/respond`, `POST /enquiries/:id/close`) — contact stays hidden until owner explicitly passes `shareContact: true`
-  - [ ] Lost & Found claims (`POST /listings/:shortId/claims`, `GET /claims`, `GET /claims/:id`, `approve`, `reject`, `withdraw`) — DB throttle (3/day/user), duplicate pending blocked, **content-free email alerts**
-  - [ ] Dedicated contact grants (`GET /contacts/:grantId`, `POST /contacts/:grantId/revoke`) — checks `active` & unexpired, increments `access_count`, logs `contact.accessed` audit event, `private, no-store`
-  - [ ] Cleanup sweep: expire past-due grants + redact `proof_details` 90 d post-resolution
+  - [x] Enquiries (`POST /listings/:shortId/enquiries`, `GET /enquiries`, `POST /enquiries/:id/respond`, `POST /enquiries/:id/close`) — contact stays hidden until owner explicitly passes `shareContact: true`
+  - [x] Lost & Found claims (`POST /listings/:shortId/claims`, `GET /claims`, `GET /claims/:id`, `approve`, `reject`, `withdraw`) — DB throttle (3/day/user), duplicate pending blocked, **content-free email alerts**
+  - [x] Dedicated contact grants (`GET /contacts/:grantId`, `POST /contacts/:grantId/revoke`) — checks `active` & unexpired, increments `access_count`, logs `contact.accessed` audit event, `private, no-store`
+  - [x] Cleanup sweep: expire past-due grants + redact `proof_details` 90 d post-resolution
 - **Automated test checklist:**
-  - [ ] Integration: enquiry contact stays hidden until `shareContact: true`; grant expires after 14 d; revoke immediately blocks reads (`403 CONTACT_ACCESS_DENIED`)
-  - [ ] Integration: L&F claim happy/reject/withdraw flows + 3/day throttle + dup pending `409`
-  - [ ] Privacy audit test: assert `proof_details` string NEVER appears in public listing DTO, sitemap, search, Pino logs, outbox email payload, or unrelated user response (`404`)
-  - [ ] Privacy audit test: assert NO list/detail endpoint outside `GET /contacts/:grantId` returns another user's `phone` or `email`
-  - [ ] Audit test: every `GET /contacts/:grantId` increments `access_count` & creates `contact.accessed` row in `audit_events`
+  - [x] Integration: enquiry contact stays hidden until `shareContact: true`; grant expires after 14 d; revoke immediately blocks reads (`403 CONTACT_ACCESS_DENIED`)
+  - [x] Integration: L&F claim happy/reject/withdraw flows + 3/day throttle + dup pending `409`
+  - [x] Privacy audit test: assert `proof_details` string NEVER appears in public listing DTO, sitemap, search, Pino logs, outbox email payload, or unrelated user response (`404`)
+  - [x] Privacy audit test: assert NO list/detail endpoint outside `GET /contacts/:grantId` returns another user's `phone` or `email`
+  - [x] Audit test: every `GET /contacts/:grantId` increments `access_count` & creates `contact.accessed` row in `audit_events`
 - **Verification & Completion Criteria (blocks Phase 5):**
-  - [ ] Evidence: `tests/interactions.test.ts` + full CI suite green
-  - [ ] Manual check: verify outbox email template for `claim_received` contains zero `proof_details`
+  - [x] Evidence: `tests/interactions.test.ts` (**2/2 passed**, 32.14 s on Neon PG16), `npm run typecheck` (0 errors), `npm run build` (0 errors)
+  - [x] Manual/automated check: verified outbox email template & payload for `claim_received` contain zero `proof_details`
 
 ---
 

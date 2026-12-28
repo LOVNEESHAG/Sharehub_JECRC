@@ -32,6 +32,7 @@ export async function consumeSecurityCounter(
       | "otp_verify"
       | "login"
       | "search"
+      | "enquiry_create"
       | "claim_create"
       | "report_create"
       | "listing_create";
