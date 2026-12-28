@@ -563,17 +563,25 @@ export function registerCatalogRoutes(app: FastifyInstance, deps: CatalogModuleD
 
     if (q.sort === "price_asc") {
       orderBySql = sql`${effectivePriceExpr} ASC NULLS LAST, l.id ASC`;
-      if (cursor && cursor.price !== undefined && cursor.price !== null) {
-        whereParts.push(
-          sql`(${effectivePriceExpr} > ${cursor.price} OR (${effectivePriceExpr} = ${cursor.price} AND l.id > ${cursor.id}::uuid))`,
-        );
+      if (cursor) {
+        if (cursor.price !== undefined && cursor.price !== null) {
+          whereParts.push(
+            sql`(${effectivePriceExpr} > ${cursor.price} OR (${effectivePriceExpr} = ${cursor.price} AND l.id > ${cursor.id}::uuid) OR ${effectivePriceExpr} IS NULL)`,
+          );
+        } else {
+          whereParts.push(sql`(${effectivePriceExpr} IS NULL AND l.id > ${cursor.id}::uuid)`);
+        }
       }
     } else if (q.sort === "price_desc") {
       orderBySql = sql`${effectivePriceExpr} DESC NULLS LAST, l.id DESC`;
-      if (cursor && cursor.price !== undefined && cursor.price !== null) {
-        whereParts.push(
-          sql`(${effectivePriceExpr} < ${cursor.price} OR (${effectivePriceExpr} = ${cursor.price} AND l.id < ${cursor.id}::uuid))`,
-        );
+      if (cursor) {
+        if (cursor.price !== undefined && cursor.price !== null) {
+          whereParts.push(
+            sql`(${effectivePriceExpr} < ${cursor.price} OR (${effectivePriceExpr} = ${cursor.price} AND l.id < ${cursor.id}::uuid) OR ${effectivePriceExpr} IS NULL)`,
+          );
+        } else {
+          whereParts.push(sql`(${effectivePriceExpr} IS NULL AND l.id < ${cursor.id}::uuid)`);
+        }
       }
     } else if (cursor?.ts) {
       whereParts.push(
@@ -910,7 +918,17 @@ export function registerCatalogRoutes(app: FastifyInstance, deps: CatalogModuleD
 
     await db.transaction(async (tx) => {
       const baseUpdates: Partial<typeof listings.$inferInsert> = {};
-      if (body.communityId !== undefined) baseUpdates.communityId = body.communityId;
+      if (body.communityId !== undefined) {
+        const [comm] = await tx
+          .select({ id: communities.id })
+          .from(communities)
+          .where(and(eq(communities.id, body.communityId), eq(communities.isActive, true)))
+          .limit(1);
+        if (!comm) {
+          throw new AppError(400, "VALIDATION_ERROR", "Selected community is invalid.");
+        }
+        baseUpdates.communityId = body.communityId;
+      }
       if (body.categoryId !== undefined) {
         const [cat] = await tx
           .select({ allowedKinds: categories.allowedKinds })
@@ -1174,18 +1192,49 @@ export function registerCatalogRoutes(app: FastifyInstance, deps: CatalogModuleD
       throw new AppError(400, "UPLOAD_INVALID", reason);
     };
 
+    // Atomic claim prevents concurrent confirm calls from double-processing the image.
+    const claimedRows = await db
+      .update(listingImages)
+      .set({ status: "processing" })
+      .where(
+        and(
+          eq(listingImages.id, img.id),
+          inArray(listingImages.status, ["initiated", "uploaded"]),
+        ),
+      )
+      .returning();
+
+    if (claimedRows.length === 0) {
+      const [latest] = await db
+        .select()
+        .from(listingImages)
+        .where(eq(listingImages.id, img.id))
+        .limit(1);
+      if (latest?.status === "ready" && latest.approvedObjectKey) {
+        return reply.code(200).send({
+          image: {
+            id: latest.id,
+            url: storage.getPublicUrl(latest.approvedObjectKey),
+            width: latest.width,
+            height: latest.height,
+            sortOrder: latest.sortOrder,
+          },
+        });
+      }
+      throw new AppError(409, "REQUEST_IN_PROGRESS", "Upload confirmation is already in progress.");
+    }
+
     const head = await storage.headQuarantine(img.tempObjectKey);
     if (!head.exists) {
+      await db
+        .update(listingImages)
+        .set({ status: "initiated" })
+        .where(eq(listingImages.id, img.id));
       throw new AppError(400, "UPLOAD_INVALID", "Uploaded file not found in quarantine storage.");
     }
     if (head.contentLength <= 0 || head.contentLength > MAX_UPLOAD_BYTES) {
       await rejectUpload("Uploaded file size is invalid or exceeds 5 MB.");
     }
-
-    await db
-      .update(listingImages)
-      .set({ status: "processing" })
-      .where(eq(listingImages.id, img.id));
 
     const rawBytes = await storage.getQuarantineBytes(img.tempObjectKey);
 
