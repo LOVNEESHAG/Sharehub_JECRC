@@ -13,6 +13,7 @@ import { registerRateLimit } from "./lib/rateLimit.js";
 import { OutboxWorker } from "./lib/outbox.js";
 import { registerAuthRoutes } from "./modules/auth.js";
 import { registerCatalogRoutes } from "./modules/catalog.js";
+import { registerBorrowRoutes } from "./modules/borrow.js";
 
 export const REDACT_PATHS = [
   "req.headers.cookie",
@@ -163,6 +164,7 @@ export async function buildApp(options: BuildAppOptions): Promise<BuiltApp> {
 
   registerAuthRoutes(app, { db: dbContext.db, config, outboxWorker });
   registerCatalogRoutes(app, { db: dbContext.db, config, storage });
+  registerBorrowRoutes(app, { db: dbContext.db, config, outboxWorker });
 
   return {
     app,

@@ -1,4 +1,4 @@
-# ShareHub Database Design (PostgreSQL 16+)
+push audit fixes to commit & push them to origin/main (and verify CI)# ShareHub Database Design (PostgreSQL 16+)
 
 > **Source of Truth Rule:** This document defines the normalized relational blueprint. Once Phase 0 migrations are written, `src/db/schema.ts` and `src/db/migrations/*.sql` are the executable source of truth.
 

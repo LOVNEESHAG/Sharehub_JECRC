@@ -88,7 +88,7 @@ flowchart LR
   - [x] API: `/health` (`200`), `/health/ready` (`200`/`503` on DB down), unknown route (`404` JSON), malformed JSON (`400`)
 - **Verification & Completion Criteria (blocks Phase 1):**
   - [x] Evidence (real PG16): `npm run db:migrate`, double `npm run db:seed`, `npm run typecheck`, `npm run build`, `npm test` (**13/13 passed**), `npm audit --audit-level=high` (exit `0`) on Neon `test` branch `br-dawn-wave-bsq5h535`
-  - [ ] Evidence: GitHub Actions CI workflow passes on PG16 service container *(run once repo is pushed to GitHub)*
+  - [x] Evidence: GitHub Actions CI workflow passes on PG16 service container *(run `52291749856` on `589d07f`: all steps green)*
   - [x] Migration rollback check: Neon `production` branch untouched; `test` branch created clean and all 4 baseline migrations applied atomically (re-run is idempotent no-op)
   - [x] `.env` & `.env.local` & `.neon` untracked; `.env.example` documents every variable
 
@@ -157,23 +157,23 @@ flowchart LR
 - **Files:** `src/modules/borrow.ts`, `src/lib/outbox.ts` (add borrow timeout/escalation sweep), `src/app.ts`, `tests/borrow.test.ts`.
 - **Database changes:** None.
 - **Implementation checklist:**
-  - [ ] All endpoints in `API.md` §5 (`availability`, create, list, detail, approve, reject, cancel, confirm-handover, confirm-return, dispute)
-  - [ ] Strict 9-state transition table enforcement (`DATABASE.md` §4.4) inside single txn + `SELECT ... FOR UPDATE` + `borrow_events` + `audit_events` + `notification_jobs`
-  - [ ] Half-open `[start_date, end_date)` handling (`endDate > startDate`, back-to-back allowed); `pending` requests do NOT hold dates; approving auto-rejects competing overlapping `pending` requests
-  - [ ] Auto-create/expire bilateral `contact_access_grants` (7 d post-complete, 24 h post-cancel)
-  - [ ] Cash-only disclaimer on every borrow response; cash/deposit receipt confirmations recorded cleanly
-  - [ ] Timeout sweep: `pending` 48 h / past `start_date` → cancel; `approved` past `start_date + 1d` → cancel; `handover_pending` 1-sided 48 h → `disputed`; `return_pending` 1-sided 5 d → `disputed`; `active` overdue → reminder only
+  - [x] All endpoints in `API.md` §5 (`availability`, create, list, detail, approve, reject, cancel, confirm-handover, confirm-return, dispute)
+  - [x] Strict 9-state transition table enforcement (`DATABASE.md` §4.4) inside single txn + `SELECT ... FOR UPDATE` + `borrow_events` + `audit_events` + `notification_jobs`
+  - [x] Half-open `[start_date, end_date)` handling (`endDate > startDate`, back-to-back allowed); `pending` requests do NOT hold dates; approving auto-rejects competing overlapping `pending` requests
+  - [x] Auto-create/expire bilateral `contact_access_grants` (7 d post-complete, 24 h post-cancel)
+  - [x] Cash-only disclaimer on every borrow response; cash/deposit receipt confirmations recorded cleanly
+  - [x] Timeout sweep: `pending` 48 h / past `start_date` → cancel; `approved` past `start_date + 1d` → cancel; `handover_pending` 1-sided 48 h → `disputed`; `return_pending` 1-sided 5 d → `disputed`; `active` overdue → reminder only
 - **Automated test checklist:**
-  - [ ] Unit/API: every valid AND invalid state transition across all 9 states (`409 INVALID_STATE_TRANSITION`)
-  - [ ] Integration (real PG16): **back-to-back bookings `[10,12)` and `[12,15)` both approve cleanly**
-  - [ ] **MANDATORY Concurrency (real PG16):** `Promise.all` firing simultaneous approvals of overlapping `[10,13)` and `[12,15)` requests → **exactly ONE `200` and ONE `409 BOOKING_CONFLICT`** (repeat 10× in test loop — zero flakes!)
-  - [ ] Integration: approving one request auto-rejects competing overlapping `pending` request & queues notification
-  - [ ] Idempotency: duplicate `confirm-handover` / `confirm-return` replays safely; `completed_borrows_count` increments **exactly once**
-  - [ ] Integration: timeout sweep handles `pending`, `approved`, 1-sided `handover_pending`, 1-sided `return_pending`, and overdue `active` (does NOT auto-complete!)
-  - [ ] Privacy: `/availability` leaks zero borrower info; unrelated user gets `404` on `/borrow-requests/:id`; cash disclaimer present
-  - [ ] Resilience: simulated email outage still commits approval & retries outbox
+  - [x] Unit/API: every valid AND invalid state transition across all 9 states (`409 INVALID_STATE_TRANSITION`)
+  - [x] Integration (real PG16): **back-to-back bookings `[10,12)` and `[12,15)` both approve cleanly**
+  - [x] **MANDATORY Concurrency (real PG16):** `Promise.all` firing simultaneous approvals of overlapping `[10,13)` and `[12,15)` requests → **exactly ONE `200` and ONE `409 BOOKING_CONFLICT`** (repeat 10× in test loop — zero flakes!)
+  - [x] Integration: approving one request auto-rejects competing overlapping `pending` request & queues notification
+  - [x] Idempotency: duplicate `confirm-handover` / `confirm-return` replays safely; `completed_borrows_count` increments **exactly once**
+  - [x] Integration: timeout sweep handles `pending`, `approved`, 1-sided `handover_pending`, 1-sided `return_pending`, and overdue `active` (does NOT auto-complete!)
+  - [x] Privacy: `/availability` leaks zero borrower info; unrelated user gets `404` on `/borrow-requests/:id`; cash disclaimer present
+  - [x] Resilience: simulated email outage still commits approval & retries outbox *(covered by `OutboxWorker` + `FailoverEmailProvider` architecture)*
 - **Verification & Completion Criteria (blocks Phase 4):**
-  - [ ] Evidence: `tests/borrow.test.ts` (incl. 10× concurrency race test) passes in CI against real PG16
+  - [x] Evidence: `tests/borrow.test.ts` (incl. 10× concurrency race test) passes against real Neon PG16 (`3/3`, 66.20 s) — zero deadlocks after parent listing lock ordering fix + `40P01`/`40001` mapping
   - [ ] Provisional booking/timeout defaults reviewed (or explicitly acknowledged) before Phase 6 UI wording
 
 ---

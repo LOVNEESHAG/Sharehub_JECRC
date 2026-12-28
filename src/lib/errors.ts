@@ -95,6 +95,13 @@ export function mapDatabaseError(err: unknown): AppError | null {
         "BOOKING_CONFLICT",
         "Selected dates overlap with an existing booking.",
       );
+    case "40P01":
+    case "40001":
+      return new AppError(
+        409,
+        "BOOKING_CONFLICT",
+        "Concurrent booking update detected. Please retry.",
+      );
     case "23505":
       return new AppError(409, "DUPLICATE_RESOURCE", "Resource already exists.");
     case "23503":
