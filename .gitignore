@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.neon
+*.log
+*.dump
+*.age
+.DS_Store
+Thumbs.db
+web/.next/
+web/node_modules/
+.neon
