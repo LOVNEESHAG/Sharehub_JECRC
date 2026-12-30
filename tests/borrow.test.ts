@@ -444,7 +444,15 @@ describe.skipIf(!HAS_TEST_DB)("Phase 3: Borrow & Lend 9-State Engine", () => {
         payload: {},
       }),
     ]);
-    expect([appRes.statusCode, canRes.statusCode].sort()).toEqual([200, 409]);
+    // If cancel wins first -> [200, 409]; if approve wins first, borrower may still cancel approved -> [200, 200].
+    // Either ordering MUST leave final state as 'cancelled'.
+    expect(canRes.statusCode).toBe(200);
+    expect([200, 409]).toContain(appRes.statusCode);
+    const [raceAfter] = await ctx.dbContext.db
+      .select({ status: borrowRequests.status })
+      .from(borrowRequests)
+      .where(eq(borrowRequests.id, rRaceId));
+    expect(raceAfter?.status).toBe("cancelled");
 
     // 3. New request on approved slot returns 409 BOOKING_CONFLICT cleanly
     const rSlot = await ctx.built.app.inject({
