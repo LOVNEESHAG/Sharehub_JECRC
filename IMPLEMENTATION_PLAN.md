@@ -251,12 +251,12 @@ flowchart LR
   - Public SSR/ISR pages: discovery home, `/c/[community]`, `/category/[slug]`, `/c/[community]/[category]` (only ≥ 3 active listings), `/borrow/[community]/[slug]`, `/buy-sell/...`, `/lost-found/...`, `/wanted/...`, dynamic `301` slug redirects, chunked `/sitemap.xml` + `robots.txt`, OpenGraph, JSON-LD `Product`/`Offer`.
   - Private `noindex, nofollow` routes: auth/OTP, create/edit listing + direct R2 quarantine upload + confirm flow, Borrow dashboard (date picker w/ blocked ranges, approve, handover/return, **prominent cash-only disclaimer!**), Enquiries, L&F private claims, Contact reveal viewer, Account/Email change, **and dedicated Admin Panel (`/admin/login` w/ MFA setup/verify, dashboard KPIs, users, listings, borrows/disputes, reports w/ priority, appeals, categories/communities, platform settings, immutable audit logs, ops health)** (`sh_admin_session` cookie, RBAC-gated UI matching server permissions).
 - **Implementation checklist:**
-  - [ ] Server-side metadata, canonical URLs, `301` redirects on `canonicalMismatch`, `noindex, follow` on filter/search query URLs
-  - [ ] Strict frontend CSP (`default-src 'self'`, `img-src` restricted to R2 public CDN), zero `dangerouslySetInnerHTML` on user text
-  - [ ] Client handles `409 BOOKING_CONFLICT`, `429` retry-after countdowns, cold-start loading state (Render Free ~50 s wake message!)
-  - [ ] Accessible forms, keyboard nav, clear error/empty states, mobile-first layout
+  - [x] Server-side metadata, canonical URLs, `301` redirects on `canonicalMismatch`, `noindex, follow` on filter/search query URLs
+  - [x] Strict frontend CSP (`default-src 'self'`, `img-src` restricted to R2 public CDN), zero `dangerouslySetInnerHTML` on user text *(JSON-LD only from server-generated `seo.schemaOrg`)*
+  - [x] Client handles `409 BOOKING_CONFLICT`, `429` retry-after countdowns, cold-start loading state (Render Free ~50 s wake message!)
+  - [x] Accessible forms, keyboard nav, clear error/empty states, mobile-first layout
 - **Automated test checklist:**
-  - [ ] Component/build: `next typecheck && next lint && next build` green
+  - [x] Component/build: `npm run typecheck && npm run lint && npm run build` green in `web/` *(0 TS errors, 0 lint errors, 14 routes built)*
   - [ ] Playwright E2E: register → OTP verify → create lend listing + upload image → borrow → approve → confirm handover & return → contact grant visible then revoked
   - [ ] Playwright E2E: L&F claim privacy (claimant proof invisible to logged-out user)
   - [ ] SEO check: automated assertion on `<link rel="canonical">`, `robots.txt`, `sitemap.xml`, `noindex` on `/dashboard` & `/admin` & `?q=`, `301` on stale slug
@@ -272,7 +272,7 @@ flowchart LR
 - **Dependencies:** Phase 6 gate 100% green.
 - **Implementation checklist:**
   - [ ] Enable `.github/workflows/backup.yml` (daily `02:30 IST` encrypted `age` `pg_dump` → separate private R2 bucket `sharehub-prod-backups`, 30 d daily + 6 mo monthly)
-  - [ ] Verify Student Pack custom domain DNS on Cloudflare + Resend **SPF, DKIM, DMARC** passing (inbox test: Gmail + Outlook!)
+  - [ ] Verify Student Pack custom domain DNS on Cloudflare (**keep Under Attack Mode, Bot Fight Mode, JS Challenge, and Turnstile interstitials OFF — no verification page on site load!**) + Resend **SPF, DKIM, DMARC** passing (inbox test: Gmail + Outlook!)
   - [ ] Configure **Sentry Developer Free** (`beforeSend` PII scrubber + daily backup Cron monitor) & **UptimeRobot Free** (5-min ping `/api/v1/health`)
   - [ ] Configure R2 **48 h lifecycle auto-expire** on quarantine bucket + scoped API keys (no delete-bucket permission)
   - [ ] Publish Privacy Policy, Terms of Service, and clear **Cash-Only / Non-Guarantee Disclaimer**

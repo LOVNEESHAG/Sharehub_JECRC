@@ -143,7 +143,7 @@ sharehub/
 | **Frontend (P6)** | **Cloudflare Pages Free** | Unlimited static bandwidth; generous Functions quota | Always-on | **Allowed** (do NOT use Vercel Hobby!) | Workers Paid ($5/mo) |
 | **Storage** | **Cloudflare R2 Free** | 10 GB-mo, 1M A-ops, 10M B-ops, **$0 egress** | None | Allowed | PAYG ($0.015–$0.0185/GB-mo; $0 egress) |
 | **Email** | **Resend Free** (+ Brevo failover) | Resend: 100/d, 3,000/mo hard cap; Brevo: 300/d w/ footer | None | Allowed | AWS SES (`ap-south-1`, $0.10/1k) |
-| **DNS / CDN / TLS** | **Cloudflare Free** | DNS, TLS, CDN cache, basic DDoS/WAF | None | Allowed | Cloudflare Pro ($20/mo) |
+| **DNS / CDN / TLS** | **Cloudflare Free** | DNS, TLS, CDN cache, basic DDoS/WAF (**keep Under Attack Mode / JS challenge / Turnstile interstitials OFF** so visitors & crawlers land directly) | None | Allowed | Cloudflare Pro ($20/mo) |
 | **CI/CD** | **GitHub Free** | 2,000 min/mo private; unlimited public | None | Allowed | GitHub Team |
 | **Errors** | **Sentry Developer Free** | 5,000 errors/mo, 1 user, 30-day retention, 1 cron monitor | None | Allowed | Sentry Team |
 | **Uptime** | **UptimeRobot Free** | 50 monitors, 5-min checks | None | Allowed | Better Stack / Pro |
