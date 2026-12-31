@@ -11,5 +11,7 @@ coverage/
 .DS_Store
 Thumbs.db
 web/.next/
+web/.open-next/
+web/.wrangler/
 web/node_modules/
 backend-health-report.json
