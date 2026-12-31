@@ -1,37 +1,52 @@
-# ShareHub — Design System (`DESIGN.md`)
+# CollegeBazar — Design System (`DESIGN.md`)
 
-> Single visual source of truth for `web/`. All skills must extend this system rather than invent competing tokens.
+> Single visual source of truth for `web/`. All skills must follow this system and never invent competing palettes, fonts, or UI kits.
 
-## 1. Visual Direction
-- **Personality:** Calm, trustworthy, utilitarian neighborhood marketplace — clean cards, generous whitespace, high-contrast labels, zero clutter or decorative noise.
-- **Primary Brand Accent:** Teal (`#0f766e` / `teal-700`, hover `#115e59` / `teal-800`, soft `#ccfbf1` / `teal-50`).
+## 1. Brand & Color Palette (Warm Cream & Terracotta — Lighter Shades, Zero Unnecessary Gradients)
+- **Brand Name:** **CollegeBazar** (`College` in `#241A14`, `Bazar` in `#A63D19`).
+- **Tagline:** Borrow More, Own Less.
+- **Typography:** `Plus Jakarta Sans` (`next/font/google`, self-hosted at build time, weights `400`–`800`, `font-display: swap`), `tabular-nums` for prices/dates/counts, `text-wrap: balance` on headings.
 - **Neutral Surfaces & Ink:**
-  - Page background: `#f8fafc` (`slate-50`)
-  - Card/surface: `#ffffff` (`white`)
-  - Border: `#e2e8f0` (`slate-200`)
-  - Primary text: `#0f172a` (`slate-900`)
-  - Secondary/muted text: `#475569` (`slate-600`)
-- **Semantic Listing Badges:**
-  - Borrow & Lend (`lend`): `bg-teal-100 text-teal-800`
-  - Buy & Sell (`sell`): `bg-blue-100 text-blue-800`
-  - Lost (`lost`): `bg-rose-100 text-rose-800`
-  - Found (`found`): `bg-emerald-100 text-emerald-800`
-  - Wanted (`wanted`): `bg-amber-100 text-amber-800`
-- **Trust / Disclaimer Surface:** `bg-amber-50 text-amber-900` for cash-only direct settlement reminders.
+  - Page background: `#FCF9F4` (warm alabaster cream)
+  - Subtle tonal surface / pills / icon chips: `#F5EFE6` (soft sand cream)
+  - Warm marketplace tint: `#FBF5E8` (light warm butter cream)
+  - Soft lost-found tint: `#FBF1EE` (light blush cream)
+  - Card / elevated surface: `#FFFFFF` (white)
+  - Hairline border: `#EAE0D2` (soft warm sand border)
+  - Primary text: `#241A14` (deep espresso)
+  - Secondary / muted text: `#5C4E44` (warm umber, ≥ 6.5:1 contrast on `#FCF9F4` / `#FFFFFF`)
+- **Primary Accent (Terracotta — Accessible & Warm):**
+  - Primary button / active state: `#A63D19` (hover `#8C3213`, active `#73280F`)
+  - Soft accent tint: `#FBECE6`
+  - Focus ring: `#A63D19` (2px solid, 2px offset)
+- **Semantic Status Badges (Lighter Shades):**
+  - Borrow & Lend (`lend`): `bg-[#EEF7F4] text-[#1D5E4C] border border-[#CFE6DE]`
+  - Buy & Sell (`sell`): `bg-[#FBECE6] text-[#8C3213] border border-[#F2D1C4]`
+  - Lost (`lost`): `bg-[#FDF0F0] text-[#9B2C2C] border border-[#F5D0D0]`
+  - Found (`found`): `bg-[#EEF7F2] text-[#1E6043] border border-[#CBE6D7]`
+  - Wanted (`wanted`): `bg-[#FDF6E7] text-[#8A5A10] border border-[#F1DEB3]`
+- **Cash-Only Disclaimer Surface:** `bg-[#FDF6E7] text-[#6B440A] border border-[#F1DEB3]`.
 
-## 2. Typography & Spacing
-- **Font stack:** System UI sans-serif (`ui-sans-serif, system-ui, -apple-system, ...`) — zero render-blocking font downloads, optimal LCP on mobile.
-- **Currency & Dates:** Format INR via `formatInrFromPaise()` (`₹` + `en-IN` locale); show `Free` / `Free borrow` for `0` paise.
-- **Layout width:** `max-w-6xl` container (`px-4`), sticky header with integrated community/location selector bar (desktop inline + mobile full-width bar).
-- **Shape & Borders:** `rounded-xl` (`0.75rem`) cards with subtle `1px solid #e2e8f0` borders; `rounded-lg` (`0.5rem`) buttons and inputs.
+## 2. Photography Inventory (`web/public/images/` — Local 4:3, CSP-Safe)
+- `hero-sharing.jpg` — Homepage Hero (students collaborating around laptops and books)
+- `marketplace-hero.jpg` — Buy, Sell & Borrow pathway & Marketplace hero (camera gear flat-lay)
+- `lost-found-hero.jpg` — Lost & Found pathway & noticeboard hero (outdoor backpack)
+- `community-trust.jpg` — Value proposition split, Auth panel & About story (students sharing at warm table)
+- `cat-electronics.jpg` — Electronics & Gadgets category
+- `cat-books.jpg` — Books & Study Material category
+- `cat-tools.jpg` — Tools & Equipment category
+- `cat-sports.jpg` — Sports & Fitness category
+- `cat-furniture.jpg` — Hostel & Home Essentials category
+- `cat-cycles.jpg` — Cycles & Mobility category
 
-## 3. Core Reusable Primitives (`web/src/app/globals.css`)
-- `.btn-primary`, `.btn-secondary`, `.input`, `.card`
-- Focus ring: crisp teal outline/ring on keyboard focus (`:focus-visible`).
-- Images: explicit `aspect-[4/3]` or `aspect-[16/9]` containers with `object-cover` and `loading="lazy"` on cards (prevents CLS with `images: { unoptimized: true }` on Cloudflare Pages).
-
-## 4. Anti-Patterns (Disallowed)
-- No experimental shaders, heavy scroll animations, or distracting parallax (`overdrive` disallowed on core marketplace/admin flows).
-- No generic purple/indigo SaaS gradients.
-- No extra UI component libraries (MUI, Chakra, etc.) without explicit approval.
-- No raw `dangerouslySetInnerHTML` on user-supplied text.
+## 3. Global Frontend Rules (Apply to Every Page)
+1. **Alignment:** Left-align text by default; center-align only when genuinely required (compact empty states / 404).
+2. **Colors:** Consistent lighter warm shades site-wide; **no unnecessary gradients**.
+3. **Headings:** Short, meaningful, concise headings (no kicker/eyebrow labels stacked above headings).
+4. **Spacing & Padding:** Consistent rhythm (`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8`, section gaps `space-y-12` / `py-8`).
+5. **Restrained Cards:** Use open layouts, tonal strips, and hairline dividers (`divide-y`) instead of boxing everything.
+6. **Single Icon Family:** Use **only** `web/src/components/Icons.tsx` (1.75px stroke, rounded caps/joins outline SVGs) site-wide — zero emojis.
+7. **Realistic Data:** Authentic Indian campus & neighborhood data and verified local photography.
+8. **Image Consistency:** Every listing/product/category image uses **`aspect-[4/3]`** and **`rounded-xl`** (`object-cover`, `loading="lazy"` below fold).
+9. **Purposeful Buttons:** Accessible contrast, `min-h-[40px]` hit area, `whitespace-nowrap`, visible `:focus-visible` ring.
+10. **Feedback & Subtle Motion:** Hover, active, focus, loading, disabled, success, and error states with `150ms–200ms` transitions respecting `prefers-reduced-motion`.

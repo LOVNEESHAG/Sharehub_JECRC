@@ -158,7 +158,7 @@ export interface ListingDetailResponse {
 }
 
 export const CASH_DISCLAIMER =
-  "Agreed rental/deposit amounts are recorded for mutual reference only. ShareHub does not collect, hold, or guarantee cash payments.";
+  "Agreed rental and deposit amounts are recorded for mutual reference only. CollegeBazar does not collect, hold, or guarantee cash payments.";
 
 export function formatInrFromPaise(paise: number | null | undefined): string {
   if (paise === null || paise === undefined) return "—";
@@ -181,15 +181,15 @@ export function kindLabel(kind: ListingKind): string {
 export function kindBadgeClass(kind: ListingKind): string {
   switch (kind) {
     case "lend":
-      return "bg-teal-100 text-teal-800";
+      return "bg-[#EEF7F4] text-[#1D5E4C] border border-[#CFE6DE]";
     case "sell":
-      return "bg-blue-100 text-blue-800";
+      return "bg-[#FBECE6] text-[#8C3213] border border-[#F2D1C4]";
     case "lost":
-      return "bg-rose-100 text-rose-800";
+      return "bg-[#FDF0F0] text-[#9B2C2C] border border-[#F5D0D0]";
     case "found":
-      return "bg-emerald-100 text-emerald-800";
+      return "bg-[#EEF7F2] text-[#1E6043] border border-[#CBE6D7]";
     case "wanted":
-      return "bg-amber-100 text-amber-800";
+      return "bg-[#FDF6E7] text-[#8A5A10] border border-[#F1DEB3]";
   }
 }
 

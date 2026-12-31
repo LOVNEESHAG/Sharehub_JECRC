@@ -25,7 +25,7 @@ export default function AdminPanelPage() {
   const [settings, setSettings] = useState<Array<{ key: string; value: unknown; description: string }>>([]);
   const [audit, setAudit] = useState<Array<{ id: string; action: string; entityType: string; createdAt: string }>>([]);
   const [ops, setOps] = useState<Record<string, unknown> | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -73,40 +73,51 @@ export default function AdminPanelPage() {
     setMsg(null);
     try {
       await apiFetch(path, { method: "POST", body: JSON.stringify(body) });
-      setMsg(okText);
+      setMsg({ kind: "ok", text: okText });
       await load();
     } catch (err) {
-      setMsg(err instanceof ApiClientError ? err.message : "Action failed.");
+      setMsg({ kind: "err", text: err instanceof ApiClientError ? err.message : "Action failed." });
     }
   };
 
   if (!me) {
-    return <div className="py-12 text-center text-sm text-slate-500">Loading admin console...</div>;
+    return <div className="py-16 text-center text-sm text-[#66584D]">Loading admin console...</div>;
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-7">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EAE0D2] bg-[#F5EFE6] p-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Admin Console</h1>
-          <p className="text-xs text-slate-500">{me.displayName} • Role: <span className="font-semibold">{me.role}</span></p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#241A14]">Admin console</h1>
+          <p className="text-xs text-[#66584D]">
+            {me.displayName} · Role: <span className="font-semibold text-[#A63D19]">{me.role}</span>
+          </p>
         </div>
         <button onClick={logout} className="btn-secondary">Sign out</button>
       </div>
 
       {msg && (
-        <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-2 text-sm text-teal-900">
-          {msg}
+        <div
+          role="status"
+          className={`rounded-xl border px-4 py-2.5 text-sm ${
+            msg.kind === "ok"
+              ? "border-[#CBE6D7] bg-[#EEF7F2] text-[#1E6043]"
+              : "border-[#F5D0D0] bg-[#FDF0F0] text-[#9B2C2C]"
+          }`}
+        >
+          {msg.text}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2 text-sm">
+      <div className="flex flex-wrap gap-2">
         {(["dashboard", "reports", "users", "listings", "settings", "audit", "ops"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`rounded-md px-3 py-1.5 font-medium capitalize ${
-              tab === t ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-100"
+            className={`min-h-[38px] rounded-full px-4 text-sm font-medium capitalize transition ${
+              tab === t
+                ? "bg-[#A63D19] text-white"
+                : "border border-[#EAE0D2] bg-white text-[#66584D] hover:bg-[#F5EFE6] hover:text-[#241A14]"
             }`}
           >
             {t}
@@ -115,44 +126,46 @@ export default function AdminPanelPage() {
       </div>
 
       {tab === "dashboard" && stats && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="card p-4">
-            <p className="text-xs text-slate-500">Users</p>
-            <p className="text-2xl font-bold">{stats.users.total}</p>
-            <p className="text-xs text-slate-500">{stats.users.active} active • {stats.users.suspended} suspended</p>
+        <div className="grid grid-cols-2 divide-y divide-[#EAE0D2] rounded-2xl border border-[#EAE0D2] bg-white lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+          <div className="p-5">
+            <p className="text-xs text-[#66584D]">Users</p>
+            <p className="text-2xl font-extrabold text-[#241A14]">{stats.users.total}</p>
+            <p className="text-xs text-[#66584D]">{stats.users.active} active · {stats.users.suspended} suspended</p>
           </div>
-          <div className="card p-4">
-            <p className="text-xs text-slate-500">Listings</p>
-            <p className="text-2xl font-bold">{stats.listings.active}</p>
-            <p className="text-xs text-slate-500">{stats.listings.total} total • {stats.listings.hidden} hidden</p>
+          <div className="p-5">
+            <p className="text-xs text-[#66584D]">Listings</p>
+            <p className="text-2xl font-extrabold text-[#241A14]">{stats.listings.active}</p>
+            <p className="text-xs text-[#66584D]">{stats.listings.total} total · {stats.listings.hidden} hidden</p>
           </div>
-          <div className="card p-4">
-            <p className="text-xs text-slate-500">Borrows</p>
-            <p className="text-2xl font-bold">{stats.borrows.active}</p>
-            <p className="text-xs text-slate-500">{stats.borrows.pending} pending • {stats.borrows.disputed} disputed</p>
+          <div className="p-5">
+            <p className="text-xs text-[#66584D]">Borrows</p>
+            <p className="text-2xl font-extrabold text-[#241A14]">{stats.borrows.active}</p>
+            <p className="text-xs text-[#66584D]">{stats.borrows.pending} pending · {stats.borrows.disputed} disputed</p>
           </div>
-          <div className="card p-4">
-            <p className="text-xs text-slate-500">Open Reports</p>
-            <p className="text-2xl font-bold">{stats.reports.open}</p>
-            <p className="text-xs text-rose-600">{stats.reports.critical} critical • {stats.reports.high} high</p>
+          <div className="p-5">
+            <p className="text-xs text-[#66584D]">Open reports</p>
+            <p className="text-2xl font-extrabold text-[#241A14]">{stats.reports.open}</p>
+            <p className="text-xs text-[#9B2C2C]">{stats.reports.critical} critical · {stats.reports.high} high</p>
           </div>
         </div>
       )}
 
       {tab === "reports" && (
-        <div className="space-y-2.5">
+        <div className="divide-y divide-[#EAE0D2] border-y border-[#EAE0D2]">
           {reports.map((r) => (
-            <div key={r.id} className="card flex flex-wrap items-center justify-between gap-2 p-3.5 text-sm">
+            <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm">
               <div>
-                <p className="font-semibold capitalize">{r.priority} • {r.reason} ({r.targetType})</p>
-                <p className="text-xs text-slate-500">Status: {r.status}</p>
+                <p className="font-semibold capitalize text-[#241A14]">
+                  {r.priority} · {r.reason} ({r.targetType})
+                </p>
+                <p className="text-xs text-[#66584D]">Status: {r.status}</p>
               </div>
               {r.status !== "resolved" && r.status !== "dismissed" && (
                 <button
                   onClick={() => quickAction(`/admin/reports/${r.id}/resolve`, { status: "resolved", resolutionNote: "Reviewed by staff." }, "Report resolved.")}
-                  className="btn-secondary !py-1 text-xs"
+                  className="btn-secondary !min-h-[36px] !text-xs"
                 >
-                  Mark Resolved
+                  Mark resolved
                 </button>
               )}
             </div>
@@ -161,12 +174,14 @@ export default function AdminPanelPage() {
       )}
 
       {tab === "users" && (
-        <div className="space-y-2.5">
+        <div className="divide-y divide-[#EAE0D2] border-y border-[#EAE0D2]">
           {users.map((u) => (
-            <div key={u.id} className="card flex flex-wrap items-center justify-between gap-2 p-3.5 text-sm">
+            <div key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm">
               <div>
-                <p className="font-semibold">{u.displayName} <span className="text-xs font-normal text-slate-500">({u.email})</span></p>
-                <p className="text-xs text-slate-500">{u.role} • {u.status}</p>
+                <p className="font-semibold text-[#241A14]">
+                  {u.displayName} <span className="text-xs font-normal text-[#66584D]">({u.email})</span>
+                </p>
+                <p className="text-xs text-[#66584D]">{u.role} · {u.status}</p>
               </div>
             </div>
           ))}
@@ -174,17 +189,22 @@ export default function AdminPanelPage() {
       )}
 
       {tab === "listings" && (
-        <div className="space-y-2.5">
+        <div className="divide-y divide-[#EAE0D2] border-y border-[#EAE0D2]">
           {listings.map((l) => (
-            <div key={l.id} className="card flex flex-wrap items-center justify-between gap-2 p-3.5 text-sm">
+            <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm">
               <div>
-                <p className="font-semibold">{l.title}</p>
-                <p className="text-xs text-slate-500 capitalize">{l.kind} • {l.status}</p>
+                <p className="font-semibold text-[#241A14]">{l.title}</p>
+                <p className="text-xs capitalize text-[#66584D]">{l.kind} · {l.status}</p>
               </div>
               {l.status === "active" && (
                 <button
-                  onClick={() => quickAction(`/admin/listings/${l.id}/moderate`, { action: "hide", reason: "Hidden for review." }, "Listing hidden.")}
-                  className="btn-secondary !py-1 text-xs"
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`Hide listing "${l.title}" from public view?`)) {
+                      void quickAction(`/admin/listings/${l.id}/moderate`, { action: "hide", reason: "Hidden for review." }, "Listing hidden.");
+                    }
+                  }}
+                  className="btn-secondary !min-h-[36px] !text-xs"
                 >
                   Hide
                 </button>
@@ -195,32 +215,34 @@ export default function AdminPanelPage() {
       )}
 
       {tab === "settings" && (
-        <div className="space-y-2.5">
+        <div className="divide-y divide-[#EAE0D2] border-y border-[#EAE0D2]">
           {settings.map((s) => (
-            <div key={s.key} className="card flex items-center justify-between gap-2 p-3.5 text-sm">
+            <div key={s.key} className="flex items-center justify-between gap-3 py-4 text-sm">
               <div>
-                <p className="font-mono text-xs font-semibold">{s.key}</p>
-                <p className="text-xs text-slate-500">{s.description}</p>
+                <p className="font-mono text-xs font-semibold text-[#241A14]">{s.key}</p>
+                <p className="text-xs text-[#66584D]">{s.description}</p>
               </div>
-              <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs">{JSON.stringify(s.value)}</span>
+              <span className="rounded-full bg-[#F5EFE6] px-3 py-1 font-mono text-xs text-[#241A14]">
+                {JSON.stringify(s.value)}
+              </span>
             </div>
           ))}
         </div>
       )}
 
       {tab === "audit" && (
-        <div className="space-y-2">
+        <div className="divide-y divide-[#EAE0D2] border-y border-[#EAE0D2]">
           {audit.map((a) => (
-            <div key={a.id} className="card flex items-center justify-between p-3 text-xs">
-              <span className="font-mono font-semibold">{a.action}</span>
-              <span className="text-slate-500">{a.entityType} • {new Date(a.createdAt).toLocaleString("en-IN")}</span>
+            <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
+              <span className="font-mono font-semibold text-[#241A14]">{a.action}</span>
+              <span className="text-[#66584D]">{a.entityType} · {new Date(a.createdAt).toLocaleString("en-IN")}</span>
             </div>
           ))}
         </div>
       )}
 
       {tab === "ops" && (
-        <pre className="card overflow-auto p-4 text-xs text-slate-700">
+        <pre className="card overflow-auto p-5 text-xs text-[#241A14]">
           {JSON.stringify(ops, null, 2)}
         </pre>
       )}

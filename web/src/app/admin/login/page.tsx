@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { EyeIcon, EyeOffIcon, ShieldCheckIcon } from "@/components/Icons";
 import { apiFetch, ApiClientError } from "@/lib/api";
 
 type Step = "login" | "mfa_setup" | "mfa_verify" | "recovery_codes";
@@ -11,6 +12,7 @@ export default function AdminLoginPage() {
   const [step, setStep] = useState<Step>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [secret, setSecret] = useState("");
   const [code, setCode] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
@@ -26,7 +28,7 @@ export default function AdminLoginPage() {
         "/admin/auth/login",
         {
           method: "POST",
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email: email.trim(), password }),
         },
       );
       if (res.mfaSetupRequired) {
@@ -82,65 +84,81 @@ export default function AdminLoginPage() {
 
   return (
     <div className="mx-auto max-w-md space-y-5 py-8">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold text-slate-900">ShareHub Staff Sign In</h1>
-        <p className="mt-1 text-xs text-slate-500">
-          Isolated admin session (`sh_admin_session`) • No public registration
+      <div className="space-y-2">
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#FBECE6] text-[#A63D19]">
+          <ShieldCheckIcon className="h-5 w-5" />
+        </span>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#241A14]">Staff sign in</h1>
+        <p className="text-xs text-[#5C4E44]">
+          Isolated admin session · No public registration
         </p>
       </div>
 
       {err && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-800">
+        <div role="alert" aria-live="polite" className="rounded-xl border border-[#F5D0D0] bg-[#FDF0F0] px-4 py-2.5 text-sm text-[#9B2C2C]">
           {err}
         </div>
       )}
 
       {step === "login" && (
-        <form onSubmit={handleLogin} className="card space-y-3.5 p-6">
-          <label className="block text-xs font-medium text-slate-700">
-            Staff Email
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="input mt-1" />
+        <form onSubmit={handleLogin} className="card space-y-4 p-6">
+          <label className="block text-xs font-medium text-[#241A14]">
+            Staff email
+            <input type="email" required spellCheck={false} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="input mt-1" />
           </label>
-          <label className="block text-xs font-medium text-slate-700">
+          <label className="block text-xs font-medium text-[#241A14]">
             Password
-            <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="input mt-1" />
+            <div className="relative mt-1">
+              <input type={showPw ? "text" : "password"} required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="input !pr-11" />
+              <button
+                type="button"
+                onClick={() => setShowPw((v) => !v)}
+                aria-label={showPw ? "Hide password" : "Show password"}
+                className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#5C4E44] hover:bg-[#F5EFE6]"
+              >
+                {showPw ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+              </button>
+            </div>
           </label>
           <button type="submit" disabled={busy} className="btn-primary w-full">
-            {busy ? "Signing in..." : "Sign in"}
+            {busy ? "Signing in…" : "Sign In"}
           </button>
         </form>
       )}
 
       {step === "mfa_setup" && (
-        <form onSubmit={handleMfaConfirm} className="card space-y-3.5 p-6 text-sm">
-          <p className="font-semibold text-slate-900">Set up TOTP Authenticator (Required)</p>
-          <p className="break-all rounded bg-slate-100 p-2 font-mono text-xs">{secret}</p>
-          <label className="block text-xs font-medium text-slate-700">
+        <form onSubmit={handleMfaConfirm} className="card space-y-4 p-6 text-sm">
+          <p className="font-bold text-[#241A14]">Set up TOTP authenticator</p>
+          <p className="break-all rounded-lg bg-[#F5EFE6] p-3 font-mono text-xs text-[#241A14]">{secret}</p>
+          <label className="block text-xs font-medium text-[#241A14]">
             6-digit authenticator code
-            <input type="text" required pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} className="input mt-1 tracking-widest" />
+            <input type="text" required spellCheck={false} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} className="input mt-1 tabular-nums tracking-[0.25em]" />
           </label>
           <button type="submit" disabled={busy} className="btn-primary w-full">Confirm MFA</button>
         </form>
       )}
 
       {step === "recovery_codes" && (
-        <div className="card space-y-3 p-6 text-sm">
-          <p className="font-semibold text-slate-900">Save these one-time recovery codes</p>
-          <div className="grid grid-cols-2 gap-1.5 rounded bg-slate-100 p-3 font-mono text-xs">
+        <div className="card space-y-4 p-6 text-sm">
+          <p className="font-bold text-[#241A14]">Save these one-time recovery codes</p>
+          <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-[#F5EFE6] p-3 font-mono text-xs text-[#241A14]">
             {recoveryCodes.map((c) => (
               <span key={c}>{c}</span>
             ))}
           </div>
           <button onClick={() => router.push("/admin")} className="btn-primary w-full">
-            Continue to Admin Panel
+            Continue to Admin Console
           </button>
         </div>
       )}
 
       {step === "mfa_verify" && (
-        <form onSubmit={handleMfaVerify} className="card space-y-3.5 p-6 text-sm">
-          <p className="font-semibold text-slate-900">Enter TOTP or Recovery Code</p>
-          <input type="text" required value={code} onChange={(e) => setCode(e.target.value)} className="input" placeholder="123456 or XXXX-XXXX" />
+        <form onSubmit={handleMfaVerify} className="card space-y-4 p-6 text-sm">
+          <p className="font-bold text-[#241A14]">Enter TOTP or recovery code</p>
+          <label className="block text-xs font-medium text-[#241A14]">
+            Verification code
+            <input type="text" required spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} className="input mt-1 tabular-nums" placeholder="123456 or XXXX-XXXX" />
+          </label>
           <button type="submit" disabled={busy} className="btn-primary w-full">Verify &amp; Enter</button>
         </form>
       )}

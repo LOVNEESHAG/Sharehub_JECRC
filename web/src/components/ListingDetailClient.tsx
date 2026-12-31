@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { CheckIcon, ClockIcon, ShareIcon, ShieldCheckIcon } from "@/components/Icons";
 import {
   apiFetch,
   ApiClientError,
   CASH_DISCLAIMER,
+  formatInrFromPaise,
   makeIdemKey,
   type ListingDetailDto,
 } from "@/lib/api";
@@ -25,6 +27,7 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState("spam");
   const [reportDetails, setReportDetails] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -35,6 +38,31 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
       .then((res) => setBlocked(res.blockedRanges ?? []))
       .catch(() => setBlocked([]));
   }, [listing.kind, listing.shortId]);
+
+  const estimate = useMemo(() => {
+    if (listing.kind !== "lend" || !startDate || !endDate) return null;
+    const ms = Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`);
+    const days = Math.round(ms / 86_400_000);
+    if (!Number.isFinite(days) || days <= 0) return { invalid: true as const };
+    const perDay = Number(listing.details.rentPerDayPaise ?? 0);
+    const depositPaise = Number(listing.details.depositPaise ?? 0);
+    return {
+      invalid: false as const,
+      days,
+      rentTotalPaise: days * perDay,
+      depositPaise,
+    };
+  }, [listing.kind, listing.details.rentPerDayPaise, listing.details.depositPaise, startDate, endDate]);
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   const handleBorrow = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,17 +80,19 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
       });
       setStatusMsg({
         kind: "ok",
-        text: "Borrow request sent! Track approval, handover, and return in your Dashboard.",
+        text: "Borrow request sent! Track approval and handover in your Dashboard.",
       });
       setMessage("");
     } catch (err) {
-      const text =
-        err instanceof ApiClientError
-          ? err.code === "UNAUTHORIZED"
-            ? "Please sign in to send a borrow request."
-            : err.message
-          : "Could not send request. Please try again.";
-      setStatusMsg({ kind: "err", text });
+      setStatusMsg({
+        kind: "err",
+        text:
+          err instanceof ApiClientError
+            ? err.code === "UNAUTHORIZED"
+              ? "Please sign in to send a borrow request."
+              : err.message
+            : "Could not send request. Please try again.",
+      });
     } finally {
       setBusy(false);
     }
@@ -86,18 +116,20 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
       });
       setStatusMsg({
         kind: "ok",
-        text: "Enquiry sent privately. The owner decides if/when to share contact details.",
+        text: "Enquiry sent privately. The owner decides if and when to share contact details.",
       });
       setMessage("");
       setOfferedPrice("");
     } catch (err) {
-      const text =
-        err instanceof ApiClientError
-          ? err.code === "UNAUTHORIZED"
-            ? "Please sign in to send an enquiry."
-            : err.message
-          : "Could not send enquiry.";
-      setStatusMsg({ kind: "err", text });
+      setStatusMsg({
+        kind: "err",
+        text:
+          err instanceof ApiClientError
+            ? err.code === "UNAUTHORIZED"
+              ? "Please sign in to send an enquiry."
+              : err.message
+            : "Could not send enquiry.",
+      });
     } finally {
       setBusy(false);
     }
@@ -115,17 +147,19 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
       });
       setStatusMsg({
         kind: "ok",
-        text: "Private claim submitted. Only you, the listing owner, and moderators can view your proof.",
+        text: "Private claim submitted. Only you, the owner, and moderators can view your proof.",
       });
       setProofDetails("");
     } catch (err) {
-      const text =
-        err instanceof ApiClientError
-          ? err.code === "UNAUTHORIZED"
-            ? "Please sign in to submit a claim."
-            : err.message
-          : "Could not submit claim.";
-      setStatusMsg({ kind: "err", text });
+      setStatusMsg({
+        kind: "err",
+        text:
+          err instanceof ApiClientError
+            ? err.code === "UNAUTHORIZED"
+              ? "Please sign in to submit a claim."
+              : err.message
+            : "Could not submit claim.",
+      });
     } finally {
       setBusy(false);
     }
@@ -164,10 +198,11 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
       {statusMsg && (
         <div
           role="status"
-          className={`rounded-lg border px-4 py-3 text-sm ${
+          aria-live="polite"
+          className={`rounded-xl border px-4 py-3 text-sm ${
             statusMsg.kind === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-800"
+              ? "border-[#CBE6D7] bg-[#EEF7F2] text-[#1E6043]"
+              : "border-[#F5D0D0] bg-[#FDF0F0] text-[#9B2C2C]"
           }`}
         >
           {statusMsg.text}{" "}
@@ -180,24 +215,31 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
       )}
 
       {listing.kind === "lend" && (
-        <form onSubmit={handleBorrow} className="card space-y-3 p-4">
-          <h2 className="text-base font-semibold text-slate-900">Request to Borrow</h2>
-          <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            {CASH_DISCLAIMER}
-          </p>
+        <form onSubmit={handleBorrow} className="card shadow-soft space-y-4 p-5">
+          <div className="space-y-1">
+            <h2 className="text-base font-bold text-[#241A14]">Request to borrow</h2>
+            <p className="text-xs text-[#5C4E44]">Half-open booking dates (back-to-back allowed).</p>
+          </div>
+
           {blocked.length > 0 && (
-            <div className="text-xs text-slate-600">
-              <span className="font-semibold">Booked dates (half-open): </span>
-              {blocked.map((r, i) => (
-                <span key={i} className="mr-2 inline-block rounded bg-slate-100 px-1.5 py-0.5">
-                  {r.startDate} → {r.endDate}
-                </span>
-              ))}
+            <div className="space-y-1.5 rounded-xl bg-[#F5EFE6] p-3 text-xs text-[#5C4E44]">
+              <p className="inline-flex items-center gap-1.5 font-semibold text-[#241A14]">
+                <ClockIcon className="h-3.5 w-3.5 text-[#A63D19]" />
+                Booked ranges
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {blocked.map((r, i) => (
+                  <span key={i} className="tabular-nums rounded-full border border-[#EAE0D2] bg-white px-2.5 py-0.5">
+                    {r.startDate} → {r.endDate}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
+
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs font-medium text-slate-700">
-              Pickup date
+            <label className="block text-xs font-medium text-[#241A14]">
+              Pickup
               <input
                 type="date"
                 required
@@ -206,8 +248,8 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
                 className="input mt-1"
               />
             </label>
-            <label className="block text-xs font-medium text-slate-700">
-              Return date
+            <label className="block text-xs font-medium text-[#241A14]">
+              Return
               <input
                 type="date"
                 required
@@ -217,32 +259,65 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
               />
             </label>
           </div>
-          <label className="block text-xs font-medium text-slate-700">
-            Note to owner (optional)
+
+          {estimate && (
+            <div
+              className={`space-y-1 rounded-xl px-3.5 py-2.5 text-xs ${
+                estimate.invalid
+                  ? "bg-[#FDF0F0] text-[#9B2C2C]"
+                  : "border border-[#CBE6D7] bg-[#EEF7F2] text-[#1E6043]"
+              }`}
+            >
+              {estimate.invalid ? (
+                <p className="font-medium">Return date must be after pickup date.</p>
+              ) : (
+                <>
+                  <div className="flex justify-between tabular-nums">
+                    <span>Estimated rent ({estimate.days} day{estimate.days === 1 ? "" : "s"})</span>
+                    <span className="font-semibold">{formatInrFromPaise(estimate.rentTotalPaise)}</span>
+                  </div>
+                  <div className="flex justify-between tabular-nums">
+                    <span>Refundable cash deposit</span>
+                    <span className="font-semibold">{formatInrFromPaise(estimate.depositPaise)}</span>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          <label className="block text-xs font-medium text-[#241A14]">
+            Pickup note (optional)
             <textarea
               rows={2}
               maxLength={500}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               className="input mt-1"
-              placeholder="When can you pick it up?"
+              placeholder="e.g., Can pick up near Main Gate after 4 PM…"
             />
           </label>
-          <button type="submit" disabled={busy} className="btn-primary w-full">
-            {busy ? "Sending..." : "Send Borrow Request"}
+
+          <p className="rounded-lg border border-[#F1DEB3] bg-[#FDF6E7] px-3 py-2 text-xs text-[#6B440A]">
+            {CASH_DISCLAIMER}
+          </p>
+
+          <button type="submit" disabled={busy || Boolean(estimate?.invalid)} className="btn-primary w-full">
+            {busy ? "Sending…" : "Send borrow request"}
           </button>
         </form>
       )}
 
       {(listing.kind === "sell" || listing.kind === "wanted") && (
-        <form onSubmit={handleEnquiry} className="card space-y-3 p-4">
-          <h2 className="text-base font-semibold text-slate-900">
-            {listing.kind === "sell" ? "Send Private Enquiry" : "Respond to Wanted Post"}
-          </h2>
-          <p className="text-xs text-slate-500">
-            Personal contact details stay hidden until the owner chooses to share them.
-          </p>
-          <label className="block text-xs font-medium text-slate-700">
+        <form onSubmit={handleEnquiry} className="card shadow-soft space-y-4 p-5">
+          <div className="space-y-1">
+            <h2 className="text-base font-bold text-[#241A14]">
+              {listing.kind === "sell" ? "Ask about this item" : "Offer your item"}
+            </h2>
+            <p className="text-xs text-[#5C4E44]">
+              Contact details stay private until the owner approves sharing.
+            </p>
+          </div>
+          <label className="block text-xs font-medium text-[#241A14]">
             Message
             <textarea
               required
@@ -251,10 +326,10 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               className="input mt-1"
-              placeholder="Introduce yourself and ask about availability..."
+              placeholder="Ask about condition or a good time to meet…"
             />
           </label>
-          <label className="block text-xs font-medium text-slate-700">
+          <label className="block text-xs font-medium text-[#241A14]">
             Offered price in ₹ (optional)
             <input
               type="number"
@@ -262,28 +337,32 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
               step="1"
               value={offeredPrice}
               onChange={(e) => setOfferedPrice(e.target.value)}
-              className="input mt-1"
+              className="input mt-1 tabular-nums"
+              placeholder="e.g., 500"
             />
           </label>
           <button type="submit" disabled={busy} className="btn-primary w-full">
-            {busy ? "Sending..." : "Send Enquiry"}
+            {busy ? "Sending…" : "Send enquiry"}
           </button>
         </form>
       )}
 
       {(listing.kind === "lost" || listing.kind === "found") && (
-        <form onSubmit={handleClaim} className="card space-y-3 p-4">
-          <h2 className="text-base font-semibold text-slate-900">Submit Private Claim</h2>
-          <p className="text-xs text-slate-500">
-            Your proof is strictly private and never shown publicly, in search, or in email alerts.
-          </p>
+        <form onSubmit={handleClaim} className="card shadow-soft space-y-4 p-5">
+          <div className="space-y-1">
+            <h2 className="text-base font-bold text-[#241A14]">Submit private claim</h2>
+            <p className="inline-flex items-start gap-1.5 text-xs text-[#5C4E44]">
+              <ShieldCheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A63D19]" />
+              <span>Your proof is never shown publicly or included in email alerts.</span>
+            </p>
+          </div>
           {typeof listing.details.claimPrompt === "string" && (
-            <p className="rounded-md bg-teal-50 px-3 py-2 text-xs text-teal-900">
+            <p className="rounded-lg border border-[#F0DCD7] bg-[#FBF1EE] px-3 py-2 text-xs text-[#241A14]">
               <span className="font-semibold">Prompt: </span>
               {listing.details.claimPrompt}
             </p>
           )}
-          <label className="block text-xs font-medium text-slate-700">
+          <label className="block text-xs font-medium text-[#241A14]">
             Verification details (min 10 chars)
             <textarea
               required
@@ -293,29 +372,42 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
               value={proofDetails}
               onChange={(e) => setProofDetails(e.target.value)}
               className="input mt-1"
-              placeholder="Describe unique marks, contents, serial suffix, etc."
+              placeholder="Describe unique marks, stickers, contents, or serial suffix…"
             />
           </label>
           <button type="submit" disabled={busy} className="btn-primary w-full">
-            {busy ? "Submitting..." : "Submit Private Claim"}
+            {busy ? "Submitting…" : "Submit claim"}
           </button>
         </form>
       )}
 
-      <div className="pt-1">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <button
+          type="button"
+          onClick={copyLink}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C4E44] transition hover:text-[#241A14]"
+        >
+          {copied ? <CheckIcon className="h-3.5 w-3.5 text-[#1D5E4C]" /> : <ShareIcon className="h-3.5 w-3.5" />}
+          <span>{copied ? "Link copied" : "Share listing"}</span>
+        </button>
+
         <button
           type="button"
           onClick={() => setReportOpen((v) => !v)}
-          className="text-xs font-medium text-slate-500 hover:text-rose-700"
+          className="text-xs font-medium text-[#5C4E44] transition hover:text-[#9B2C2C]"
         >
-          {reportOpen ? "Cancel report" : "Report this listing"}
+          {reportOpen ? "Cancel report" : "Report listing"}
         </button>
-        {reportOpen && (
-          <form onSubmit={handleReport} className="card mt-2 space-y-2.5 p-3.5">
+      </div>
+
+      {reportOpen && (
+        <form onSubmit={handleReport} className="card space-y-2.5 p-4">
+          <label className="block text-xs font-medium text-[#241A14]">
+            Reason
             <select
               value={reportReason}
               onChange={(e) => setReportReason(e.target.value)}
-              className="input"
+              className="input mt-1"
             >
               <option value="spam">Spam</option>
               <option value="scam">Scam / Fraud</option>
@@ -325,20 +417,23 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
               <option value="harassment">Harassment</option>
               <option value="other">Other</option>
             </select>
+          </label>
+          <label className="block text-xs font-medium text-[#241A14]">
+            Details (optional)
             <textarea
               rows={2}
               maxLength={1500}
               value={reportDetails}
               onChange={(e) => setReportDetails(e.target.value)}
-              className="input"
-              placeholder="Briefly explain the issue (optional)"
+              className="input mt-1"
+              placeholder="Briefly describe the issue…"
             />
-            <button type="submit" disabled={busy} className="btn-secondary">
-              Submit Report
-            </button>
-          </form>
-        )}
-      </div>
+          </label>
+          <button type="submit" disabled={busy} className="btn-secondary !text-xs">
+            Submit report
+          </button>
+        </form>
+      )}
     </div>
   );
 }

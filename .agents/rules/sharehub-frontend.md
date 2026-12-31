@@ -19,3 +19,15 @@ trigger: always_on
 - **Cash-Only Rule:** Preserve the explicit non-guarantee cash-only disclaimer on Borrow & Lend flows and footer.
 - **Zero Redundancy & Minimal Dependencies:** Stay on Tailwind CSS v4 + React 19. Do NOT install extra UI kits, animation frameworks, or duplicate component libraries without explicit approval.
 - **Windows Runtime Note:** Local Python is `python` (`Python 3.15.2`), NOT `python3`. Invoke `ui-ux-pro-max` helper scripts with `python`.
+
+## 3. Global UI Standards (Every Page)
+1. Left-align text by default; center-align only when genuinely required.
+2. Use consistent lighter shades across the whole site; remove unnecessary gradients.
+3. Short, meaningful, concise headings.
+4. Consistent spacing and padding on every page and section.
+5. Don't wrap everything in cards — keep layouts modern, open, and humanised.
+6. Use one single outline icon family across the entire site (no mixing emojis with SVGs).
+7. Replace random placeholders with realistic Indian campus/neighborhood data and images.
+8. Consistent image aspect ratio (`aspect-[4/3]`) and corner radius (`rounded-xl`) everywhere.
+9. Every button must be accessible (clear focus/contrast/hit area) and removed if unnecessary.
+10. Proper hover/active/focus/loading/disabled/error feedback and subtle motion (`150ms–200ms`, respecting `prefers-reduced-motion`) on every interactive element.
