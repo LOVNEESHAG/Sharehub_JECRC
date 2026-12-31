@@ -161,23 +161,27 @@ function ListingFormInner() {
           });
 
       if (file) {
-        const presign = await apiFetch<{ imageId: string; uploadUrl: string }>(
-          `/listings/${res.listing.id}/images/presign`,
-          {
-            method: "POST",
-            idemKey: makeIdemKey("img"),
-            body: JSON.stringify({ mimeType: file.type, byteSize: file.size }),
-          },
-        );
-        const putRes = await fetch(presign.uploadUrl, {
-          method: "PUT",
-          headers: { "Content-Type": file.type },
-          body: file,
-        });
-        if (putRes.ok) {
-          await apiFetch(`/listings/${res.listing.id}/images/${presign.imageId}/confirm`, {
-            method: "POST",
+        try {
+          const presign = await apiFetch<{ imageId: string; uploadUrl: string }>(
+            `/listings/${res.listing.id}/images/presign`,
+            {
+              method: "POST",
+              idemKey: makeIdemKey("img"),
+              body: JSON.stringify({ mimeType: file.type, byteSize: file.size }),
+            },
+          );
+          const putRes = await fetch(presign.uploadUrl, {
+            method: "PUT",
+            headers: { "Content-Type": file.type },
+            body: file,
           });
+          if (putRes.ok) {
+            await apiFetch(`/listings/${res.listing.id}/images/${presign.imageId}/confirm`, {
+              method: "POST",
+            });
+          }
+        } catch {
+          // Listing is already created; do not trap user on form if optional image upload is unavailable.
         }
       }
 
