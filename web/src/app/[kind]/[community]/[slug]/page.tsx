@@ -91,8 +91,8 @@ export default async function ListingDetailPage({
       {seo.schemaOrg && (
         <script
           type="application/ld+json"
-          // Serialized strictly from backend-generated Product/Offer JSON-LD (zero raw user HTML)
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(seo.schemaOrg) }}
+          // Serialized strictly from backend-generated Product/Offer JSON-LD, escaping '<' against script breakout
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(seo.schemaOrg).replace(/</g, "\\u003c") }}
         />
       )}
 

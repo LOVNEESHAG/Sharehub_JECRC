@@ -271,12 +271,14 @@ flowchart LR
 - **Objective:** Verify backups, deliverability, monitoring, rollback, and security posture before opening ShareHub to real campus/community users.
 - **Dependencies:** Phase 6 gate 100% green.
 - **Implementation checklist:**
-  - [ ] Enable `.github/workflows/backup.yml` (daily `02:30 IST` encrypted `age` `pg_dump` → separate private R2 bucket `sharehub-prod-backups`, 30 d daily + 6 mo monthly)
+  - [x] Authored `.github/workflows/backup.yml` (daily `02:30 IST` encrypted `age` `pg_dump` → separate private R2 bucket `sharehub-prod-backups`, daily + monthly snapshots, `.sha256` integrity check, optional Sentry cron ping) — *enable after adding GitHub Secrets*
+  - [x] Published Privacy Policy (`/privacy`), Terms & Conditions (`/terms`), Support (`/contact`), How It Works (`/how-it-works`), About (`/about`), and clear **Cash-Only / Non-Guarantee Disclaimer**
+  - [x] Authored `scripts/load-test.k6.js` (50 VUs public reads + optional concurrent double-booking check)
+  - [x] Authored `LAUNCH_RUNBOOK.md` covering Student Pack domain, Cloudflare DNS/Pages (verification interstitials OFF), Render Singapore deploy, R2 lifecycle rules, Resend/Brevo SPF/DKIM/DMARC, Sentry, UptimeRobot, monthly restore drill, and rollback procedure
   - [ ] Verify Student Pack custom domain DNS on Cloudflare (**keep Under Attack Mode, Bot Fight Mode, JS Challenge, and Turnstile interstitials OFF — no verification page on site load!**) + Resend **SPF, DKIM, DMARC** passing (inbox test: Gmail + Outlook!)
   - [ ] Configure **Sentry Developer Free** (`beforeSend` PII scrubber + daily backup Cron monitor) & **UptimeRobot Free** (5-min ping `/api/v1/health`)
   - [ ] Configure R2 **48 h lifecycle auto-expire** on quarantine bucket + scoped API keys (no delete-bucket permission)
-  - [ ] Publish Privacy Policy, Terms of Service, and clear **Cash-Only / Non-Guarantee Disclaimer**
-  - [ ] Confirm **deployment rollback runbook** (`ARCHITECTURE.md` §5) works on Render & Cloudflare Pages
+  - [ ] Confirm **deployment rollback runbook** (`LAUNCH_RUNBOOK.md` §7) works on Render & Cloudflare Pages
 - **Automated & Verification test checklist:**
   - [ ] **Backup restore drill:** download latest encrypted R2 dump → decrypt → `pg_restore` into fresh disposable Neon branch → verify row counts, `borrow_no_overlap` constraint, and app boot (`RTO ≤ 60 min` measured!)
   - [ ] Light k6 load test against staging (50 VUs public reads + concurrent borrow approvals → **0 double-bookings**, acceptable p95)

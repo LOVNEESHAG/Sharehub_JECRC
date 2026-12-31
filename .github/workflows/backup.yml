@@ -1,0 +1,116 @@
+name: Encrypted DB Backup
+
+# Daily at 02:30 IST (21:00 UTC), plus manual trigger for restore drills.
+on:
+  schedule:
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BACKUP_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+      R2_ENDPOINT: ${{ secrets.R2_BACKUP_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
+      DATABASE_DIRECT_URL: ${{ secrets.DATABASE_DIRECT_URL }}
+      SENTRY_CRON_URL: ${{ secrets.SENTRY_BACKUP_CRON_URL }}
+
+    steps:
+      - name: Notify Sentry cron check-in (in_progress)
+        if: env.SENTRY_CRON_URL != ''
+        run: curl -fsS -m 10 "${SENTRY_CRON_URL}?status=in_progress" >/dev/null || true
+
+      - name: Install PostgreSQL 16 client, age, and AWS CLI
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends age curl ca-certificates gnupg awscli
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/keyrings/pgdg.gpg
+          echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends postgresql-client-16
+
+      - name: Validate required backup secrets
+        run: |
+          for var in DATABASE_DIRECT_URL AGE_PUBLIC_KEY BACKUP_BUCKET R2_ENDPOINT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Missing required GitHub Secret: $var"
+              exit 1
+            fi
+          done
+
+      - name: Create, verify, and encrypt pg_dump (custom format)
+        run: |
+          set -euo pipefail
+          TS=$(date -u +%Y%m%d-%H%M%S)
+          DAY=$(date -u +%Y-%m-%d)
+          MONTH=$(date -u +%Y-%m)
+          DOM=$(date -u +%d)
+
+          RAW_FILE="/tmp/collegebazar-${TS}.dump"
+          ENC_FILE="${RAW_FILE}.age"
+
+          pg_dump "$DATABASE_DIRECT_URL" \
+            --format=custom \
+            --no-owner \
+            --no-acl \
+            --file="$RAW_FILE"
+
+          # Verify dump integrity before encrypting/uploading
+          test -s "$RAW_FILE"
+          pg_restore --list "$RAW_FILE" >/dev/null
+
+          # Encrypt with age public key (private key stays offline!)
+          age -r "$AGE_PUBLIC_KEY" -o "$ENC_FILE" "$RAW_FILE"
+          rm -f "$RAW_FILE"
+
+          sha256sum "$ENC_FILE" | awk '{print $1}' > "${ENC_FILE}.sha256"
+
+          echo "ENC_FILE=$ENC_FILE" >> "$GITHUB_ENV"
+          echo "TS=$TS" >> "$GITHUB_ENV"
+          echo "DAY=$DAY" >> "$GITHUB_ENV"
+          echo "MONTH=$MONTH" >> "$GITHUB_ENV"
+          echo "DOM=$DOM" >> "$GITHUB_ENV"
+
+      - name: Upload encrypted backup to private R2 backup bucket
+        run: |
+          set -euo pipefail
+          NAME=$(basename "$ENC_FILE")
+          aws s3 cp "$ENC_FILE" "s3://${BACKUP_BUCKET}/daily/${DAY}/${NAME}" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --only-show-errors
+          aws s3 cp "${ENC_FILE}.sha256" "s3://${BACKUP_BUCKET}/daily/${DAY}/${NAME}.sha256" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --only-show-errors
+
+          # Preserve monthly snapshot on the 1st of each month (UTC)
+          if [ "$DOM" = "01" ]; then
+            aws s3 cp "$ENC_FILE" "s3://${BACKUP_BUCKET}/monthly/${MONTH}/${NAME}" \
+              --endpoint-url "$R2_ENDPOINT" \
+              --only-show-errors
+            aws s3 cp "${ENC_FILE}.sha256" "s3://${BACKUP_BUCKET}/monthly/${MONTH}/${NAME}.sha256" \
+              --endpoint-url "$R2_ENDPOINT" \
+              --only-show-errors
+          fi
+
+          rm -f "$ENC_FILE" "${ENC_FILE}.sha256"
+          echo "Encrypted backup uploaded cleanly for ${DAY}."
+
+      - name: Notify Sentry cron check-in (ok)
+        if: success() && env.SENTRY_CRON_URL != ''
+        run: curl -fsS -m 10 "${SENTRY_CRON_URL}?status=ok" >/dev/null || true
+
+      - name: Notify Sentry cron check-in (error)
+        if: failure() && env.SENTRY_CRON_URL != ''
+        run: curl -fsS -m 10 "${SENTRY_CRON_URL}?status=error" >/dev/null || true
