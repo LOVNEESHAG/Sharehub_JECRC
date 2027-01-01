@@ -86,21 +86,26 @@ jobs:
       - name: Upload encrypted backup to private R2 backup bucket
         run: |
           set -euo pipefail
+          CLEAN_BUCKET=$(printf '%s' "$BACKUP_BUCKET" | tr -d '[:space:]')
+          CLEAN_ENDPOINT=$(printf '%s' "$R2_ENDPOINT" | tr -d '[:space:]' | sed 's:/*$::')
+          export AWS_ACCESS_KEY_ID=$(printf '%s' "$AWS_ACCESS_KEY_ID" | tr -d '[:space:]')
+          export AWS_SECRET_ACCESS_KEY=$(printf '%s' "$AWS_SECRET_ACCESS_KEY" | tr -d '[:space:]')
+
           NAME=$(basename "$ENC_FILE")
-          aws s3 cp "$ENC_FILE" "s3://${BACKUP_BUCKET}/daily/${DAY}/${NAME}" \
-            --endpoint-url "$R2_ENDPOINT" \
+          aws s3 cp "$ENC_FILE" "s3://${CLEAN_BUCKET}/daily/${DAY}/${NAME}" \
+            --endpoint-url "$CLEAN_ENDPOINT" \
             --only-show-errors
-          aws s3 cp "${ENC_FILE}.sha256" "s3://${BACKUP_BUCKET}/daily/${DAY}/${NAME}.sha256" \
-            --endpoint-url "$R2_ENDPOINT" \
+          aws s3 cp "${ENC_FILE}.sha256" "s3://${CLEAN_BUCKET}/daily/${DAY}/${NAME}.sha256" \
+            --endpoint-url "$CLEAN_ENDPOINT" \
             --only-show-errors
 
           # Preserve monthly snapshot on the 1st of each month (UTC)
           if [ "$DOM" = "01" ]; then
-            aws s3 cp "$ENC_FILE" "s3://${BACKUP_BUCKET}/monthly/${MONTH}/${NAME}" \
-              --endpoint-url "$R2_ENDPOINT" \
+            aws s3 cp "$ENC_FILE" "s3://${CLEAN_BUCKET}/monthly/${MONTH}/${NAME}" \
+              --endpoint-url "$CLEAN_ENDPOINT" \
               --only-show-errors
-            aws s3 cp "${ENC_FILE}.sha256" "s3://${BACKUP_BUCKET}/monthly/${MONTH}/${NAME}.sha256" \
-              --endpoint-url "$R2_ENDPOINT" \
+            aws s3 cp "${ENC_FILE}.sha256" "s3://${CLEAN_BUCKET}/monthly/${MONTH}/${NAME}.sha256" \
+              --endpoint-url "$CLEAN_ENDPOINT" \
               --only-show-errors
           fi
 
