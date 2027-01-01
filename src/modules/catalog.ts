@@ -46,7 +46,7 @@ const listingKindSchema = z.enum(["lend", "sell", "lost", "found", "wanted"]);
 const itemConditionSchema = z.enum(["new", "like_new", "good", "fair", "poor"]);
 const editableStatusSchema = z.enum(["draft", "active", "paused", "completed"]);
 
-const lendDetailsInput = z
+const lendDetailsBase = z
   .object({
     condition: itemConditionSchema,
     rentPerDayPaise: moneyPaiseSchema,
@@ -55,11 +55,15 @@ const lendDetailsInput = z
     maxBorrowDays: z.number().int().min(1).max(365).default(30),
     availabilityNotes: z.string().trim().max(300).optional(),
   })
-  .strict()
-  .refine((d) => d.maxBorrowDays >= d.minBorrowDays, {
+  .strict();
+
+const lendDetailsInput = lendDetailsBase.refine(
+  (d) => d.maxBorrowDays >= d.minBorrowDays,
+  {
     message: "maxBorrowDays must be greater than or equal to minBorrowDays.",
     path: ["maxBorrowDays"],
-  });
+  },
+);
 
 const sellDetailsInput = z
   .object({
@@ -954,7 +958,14 @@ export function registerCatalogRoutes(app: FastifyInstance, deps: CatalogModuleD
 
       if (body.details) {
         if (existing.kind === "lend") {
-          const d = lendDetailsInput.partial().parse(body.details);
+          const d = lendDetailsBase.partial().parse(body.details);
+          if (
+            d.minBorrowDays !== undefined &&
+            d.maxBorrowDays !== undefined &&
+            d.maxBorrowDays < d.minBorrowDays
+          ) {
+            throw new AppError(400, "VALIDATION_ERROR", "maxBorrowDays must be >= minBorrowDays.");
+          }
           if (Object.keys(d).length > 0) {
             await tx.update(lendDetails).set(d).where(eq(lendDetails.listingId, existing.id));
           }
