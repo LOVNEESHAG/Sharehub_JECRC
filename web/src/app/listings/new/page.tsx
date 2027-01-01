@@ -33,6 +33,9 @@ function ListingFormInner() {
   const [condition, setCondition] = useState("good");
   const [rentRupees, setRentRupees] = useState("0");
   const [depositRupees, setDepositRupees] = useState("0");
+  const [minBorrowDays, setMinBorrowDays] = useState("1");
+  const [maxBorrowDays, setMaxBorrowDays] = useState("30");
+  const [availabilityNotes, setAvailabilityNotes] = useState("");
   const [priceRupees, setPriceRupees] = useState("0");
   const [isNegotiable, setIsNegotiable] = useState(true);
   const [eventDate, setEventDate] = useState(new Date().toISOString().slice(0, 10));
@@ -76,6 +79,9 @@ function ListingFormInner() {
         if (typeof d.condition === "string") setCondition(d.condition);
         if (typeof d.rentPerDayPaise === "number") setRentRupees(String(d.rentPerDayPaise / 100));
         if (typeof d.depositPaise === "number") setDepositRupees(String(d.depositPaise / 100));
+        if (typeof d.minBorrowDays === "number") setMinBorrowDays(String(d.minBorrowDays));
+        if (typeof d.maxBorrowDays === "number") setMaxBorrowDays(String(d.maxBorrowDays));
+        if (typeof d.availabilityNotes === "string") setAvailabilityNotes(d.availabilityNotes);
         if (typeof d.pricePaise === "number") setPriceRupees(String(d.pricePaise / 100));
         if (typeof d.maxBudgetPaise === "number") setPriceRupees(String(d.maxBudgetPaise / 100));
         if (typeof d.isNegotiable === "boolean") setIsNegotiable(d.isNegotiable);
@@ -109,6 +115,9 @@ function ListingFormInner() {
           condition,
           rentPerDayPaise: Math.max(0, Math.round(Number(rentRupees || "0") * 100)),
           depositPaise: Math.max(0, Math.round(Number(depositRupees || "0") * 100)),
+          minBorrowDays: Math.max(1, Math.min(90, Number(minBorrowDays || "1"))),
+          maxBorrowDays: Math.max(1, Math.min(365, Number(maxBorrowDays || "30"))),
+          ...(availabilityNotes.trim() ? { availabilityNotes: availabilityNotes.trim() } : {}),
         };
       } else if (kind === "sell") {
         details = {
@@ -310,25 +319,51 @@ function ListingFormInner() {
         </label>
 
         {kind === "lend" && (
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block text-xs font-medium text-[#241A14]">
+                Rent per day (₹)
+                <input type="number" min="0" value={rentRupees} onChange={(e) => setRentRupees(e.target.value)} className="input mt-1 tabular-nums" />
+              </label>
+              <label className="block text-xs font-medium text-[#241A14]">
+                Refundable deposit (₹)
+                <input type="number" min="0" value={depositRupees} onChange={(e) => setDepositRupees(e.target.value)} className="input mt-1 tabular-nums" />
+              </label>
+              <label className="block text-xs font-medium text-[#241A14]">
+                Condition
+                <select value={condition} onChange={(e) => setCondition(e.target.value)} className="input mt-1">
+                  <option value="new">New</option>
+                  <option value="like_new">Like New</option>
+                  <option value="good">Good</option>
+                  <option value="fair">Fair</option>
+                  <option value="poor">Poor</option>
+                </select>
+              </label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-medium text-[#241A14]">
+                Min borrow days
+                <input type="number" min="1" max="90" value={minBorrowDays} onChange={(e) => setMinBorrowDays(e.target.value)} className="input mt-1 tabular-nums" />
+              </label>
+              <label className="block text-xs font-medium text-[#241A14]">
+                Max borrow days
+                <input type="number" min="1" max="365" value={maxBorrowDays} onChange={(e) => setMaxBorrowDays(e.target.value)} className="input mt-1 tabular-nums" />
+              </label>
+            </div>
             <label className="block text-xs font-medium text-[#241A14]">
-              Rent per day (₹)
-              <input type="number" min="0" value={rentRupees} onChange={(e) => setRentRupees(e.target.value)} className="input mt-1 tabular-nums" />
+              Availability &amp; pickup schedule (optional)
+              <input
+                type="text"
+                maxLength={300}
+                value={availabilityNotes}
+                onChange={(e) => setAvailabilityNotes(e.target.value)}
+                className="input mt-1"
+                placeholder="e.g., Weekdays after 5 PM or weekends; unavailable during exams"
+              />
             </label>
-            <label className="block text-xs font-medium text-[#241A14]">
-              Refundable deposit (₹)
-              <input type="number" min="0" value={depositRupees} onChange={(e) => setDepositRupees(e.target.value)} className="input mt-1 tabular-nums" />
-            </label>
-            <label className="block text-xs font-medium text-[#241A14]">
-              Condition
-              <select value={condition} onChange={(e) => setCondition(e.target.value)} className="input mt-1">
-                <option value="new">New</option>
-                <option value="like_new">Like New</option>
-                <option value="good">Good</option>
-                <option value="fair">Fair</option>
-                <option value="poor">Poor</option>
-              </select>
-            </label>
+            <p className="text-xs text-[#5C4E44]">
+              Any future dates stay open for requests automatically; approved bookings block overlapping dates.
+            </p>
           </div>
         )}
 

@@ -204,9 +204,10 @@ export function buildListingPath(item: {
   kind: ListingKind;
   slug: string;
   shortId: string;
-  community: { slug: string };
+  community?: { slug: string } | null;
 }): string {
-  return `/${kindToPathPrefix(item.kind)}/${item.community.slug}/${item.slug}-${item.shortId}`;
+  const commSlug = item.community?.slug ?? "all";
+  return `/${kindToPathPrefix(item.kind)}/${commSlug}/${item.slug}-${item.shortId}`;
 }
 
 export function extractShortIdFromParam(slugParam: string): string {

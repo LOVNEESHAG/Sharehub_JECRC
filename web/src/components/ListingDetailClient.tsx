@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { CheckIcon, ClockIcon, ShareIcon, ShieldCheckIcon } from "@/components/Icons";
+import { CheckIcon, ClockIcon, EditIcon, ShareIcon, ShieldCheckIcon, TrashIcon } from "@/components/Icons";
 import {
   apiFetch,
   ApiClientError,
@@ -18,6 +19,9 @@ interface BlockedRange {
 }
 
 export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) {
+  const router = useRouter();
+  const [viewerId, setViewerId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [blocked, setBlocked] = useState<BlockedRange[]>([]);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -33,11 +37,43 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
   const [statusMsg, setStatusMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
+    let active = true;
+    apiFetch<{ user: { id: string } }>("/me")
+      .then((res) => {
+        if (active) setViewerId(res.user.id);
+      })
+      .catch(() => {
+        if (active) setViewerId(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (listing.kind !== "lend") return;
     apiFetch<{ blockedRanges: BlockedRange[] }>(`/listings/${listing.shortId}/availability`)
       .then((res) => setBlocked(res.blockedRanges ?? []))
       .catch(() => setBlocked([]));
   }, [listing.kind, listing.shortId]);
+
+  const isOwner = viewerId === listing.owner.id;
+
+  const handleDeleteOwn = async () => {
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      await apiFetch(`/listings/${listing.id}`, { method: "DELETE" });
+      router.push("/dashboard?tab=listings");
+      router.refresh();
+    } catch (err) {
+      setStatusMsg({
+        kind: "err",
+        text: err instanceof ApiClientError ? err.message : "Could not remove listing.",
+      });
+      setBusy(false);
+    }
+  };
 
   const estimate = useMemo(() => {
     if (listing.kind !== "lend" || !startDate || !endDate) return null;
@@ -214,12 +250,87 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
         </div>
       )}
 
-      {listing.kind === "lend" && (
-        <form onSubmit={handleBorrow} className="card shadow-soft space-y-4 p-5">
+      {isOwner ? (
+        <div className="card shadow-soft space-y-4 p-5">
           <div className="space-y-1">
-            <h2 className="text-base font-bold text-[#241A14]">Request to borrow</h2>
-            <p className="text-xs text-[#5C4E44]">Half-open booking dates (back-to-back allowed).</p>
+            <h2 className="text-base font-bold text-[#241A14]">You own this listing</h2>
+            <p className="text-xs text-[#5C4E44]">
+              Edit details, review incoming requests, or remove this item anytime.
+            </p>
           </div>
+          {listing.kind === "lend" && typeof listing.details.availabilityNotes === "string" && (
+            <p className="rounded-xl bg-[#F5EFE6] px-3.5 py-2.5 text-xs text-[#463A32]">
+              <span className="font-semibold">Availability: </span>
+              {listing.details.availabilityNotes}
+            </p>
+          )}
+          <div className="flex flex-col gap-2">
+            <Link href={`/listings/new?edit=${listing.shortId}`} className="btn-primary w-full">
+              <EditIcon className="h-4 w-4" />
+              <span>Edit listing</span>
+            </Link>
+            <Link
+              href={
+                listing.kind === "lend"
+                  ? "/dashboard?tab=borrows"
+                  : listing.kind === "lost" || listing.kind === "found"
+                    ? "/dashboard?tab=claims"
+                    : "/dashboard?tab=enquiries"
+              }
+              className="btn-secondary w-full"
+            >
+              Manage requests in Dashboard
+            </Link>
+            {!confirmDelete ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="btn-ghost w-full !text-xs !text-[#9B2C2C] hover:!bg-[#FDF0F0]"
+              >
+                <TrashIcon className="h-3.5 w-3.5" />
+                <span>Remove listing</span>
+              </button>
+            ) : (
+              <div className="space-y-2 rounded-xl border border-[#F5D0D0] bg-[#FDF0F0] p-3 text-xs">
+                <p className="font-medium text-[#9B2C2C]">Remove this listing permanently?</p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleDeleteOwn}
+                    className="btn-primary !bg-[#9B2C2C] !min-h-[34px] !text-xs hover:!bg-[#7F2323]"
+                  >
+                    {busy ? "Removing…" : "Confirm remove"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    className="btn-secondary !min-h-[34px] !text-xs"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
+          {listing.kind === "lend" && (
+            <form onSubmit={handleBorrow} className="card shadow-soft space-y-4 p-5">
+              <div className="space-y-1">
+                <h2 className="text-base font-bold text-[#241A14]">Request to borrow</h2>
+                <p className="text-xs text-[#5C4E44]">
+                  Half-open booking dates (back-to-back allowed) ·{" "}
+                  {Number(listing.details.minBorrowDays ?? 1)}–{Number(listing.details.maxBorrowDays ?? 30)} days.
+                </p>
+              </div>
+              {typeof listing.details.availabilityNotes === "string" && (
+                <p className="rounded-xl bg-[#F5EFE6] px-3 py-2 text-xs text-[#463A32]">
+                  <span className="font-semibold">Schedule: </span>
+                  {listing.details.availabilityNotes}
+                </p>
+              )}
 
           {blocked.length > 0 && (
             <div className="space-y-1.5 rounded-xl bg-[#F5EFE6] p-3 text-xs text-[#5C4E44]">
@@ -380,6 +491,8 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
           </button>
         </form>
       )}
+        </>
+      )}
 
       <div className="flex items-center justify-between gap-2 px-1">
         <button
@@ -391,16 +504,18 @@ export function ListingDetailClient({ listing }: { listing: ListingDetailDto }) 
           <span>{copied ? "Link copied" : "Share listing"}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setReportOpen((v) => !v)}
-          className="text-xs font-medium text-[#5C4E44] transition hover:text-[#9B2C2C]"
-        >
-          {reportOpen ? "Cancel report" : "Report listing"}
-        </button>
+        {!isOwner && (
+          <button
+            type="button"
+            onClick={() => setReportOpen((v) => !v)}
+            className="text-xs font-medium text-[#5C4E44] transition hover:text-[#9B2C2C]"
+          >
+            {reportOpen ? "Cancel report" : "Report listing"}
+          </button>
+        )}
       </div>
 
-      {reportOpen && (
+      {!isOwner && reportOpen && (
         <form onSubmit={handleReport} className="card space-y-2.5 p-4">
           <label className="block text-xs font-medium text-[#241A14]">
             Reason
